@@ -1,0 +1,62 @@
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
+import { AuthProvider } from './context/AuthContext';
+import Navbar from './components/Navbar';
+import Footer from './components/Footer';
+import PrivateRoute from './components/PrivateRoute';
+import AdminRoute from './components/AdminRoute';
+
+import Home from './pages/Home';
+import Login from './pages/Login';
+import Register from './pages/Register';
+import Dashboard from './pages/Dashboard';
+import TaskList from './pages/TaskList';
+import TaskDetail from './pages/TaskDetail';
+import PostTask from './pages/PostTask';
+import MyTasks from './pages/MyTasks';
+import Wallet from './pages/Wallet';
+import Profile from './pages/Profile';
+import VerifyAccount from './pages/VerifyAccount';
+import AdminDashboard from './pages/admin/AdminDashboard';
+import ManageUsers from './pages/admin/ManageUsers';
+import ManageTasks from './pages/admin/ManageTasks';
+import ManageTransactions from './pages/admin/ManageTransactions';
+
+function App() {
+  return (
+    <AuthProvider>
+      <Router>
+        <div className="flex flex-col min-h-screen bg-gray-50">
+          <Navbar />
+          <main className="flex-1">
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+              <Route path="/tasks" element={<TaskList />} />
+              <Route path="/tasks/:id" element={<TaskDetail />} />
+
+              {/* Protected Routes */}
+              <Route path="/dashboard" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
+              <Route path="/post-task" element={<PrivateRoute><PostTask /></PrivateRoute>} />
+              <Route path="/my-tasks" element={<PrivateRoute><MyTasks /></PrivateRoute>} />
+              <Route path="/wallet" element={<PrivateRoute><Wallet /></PrivateRoute>} />
+              <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
+              <Route path="/verify" element={<PrivateRoute><VerifyAccount /></PrivateRoute>} />
+
+              {/* Admin Routes */}
+              <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+              <Route path="/admin/users" element={<AdminRoute><ManageUsers /></AdminRoute>} />
+              <Route path="/admin/tasks" element={<AdminRoute><ManageTasks /></AdminRoute>} />
+              <Route path="/admin/transactions" element={<AdminRoute><ManageTransactions /></AdminRoute>} />
+            </Routes>
+          </main>
+          <Footer />
+        </div>
+        <Toaster position="top-right" />
+      </Router>
+    </AuthProvider>
+  );
+}
+
+export default App;
