@@ -13,6 +13,8 @@ const TaskDetail = () => {
   const [proofText, setProofText] = useState('');
   const [proofFile, setProofFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [reviewingId, setReviewingId] = useState(null);
+  const [rejectReasonMap, setRejectReasonMap] = useState({});
 
   useEffect(() => {
     fetchTask();
@@ -59,6 +61,32 @@ const TaskDetail = () => {
       toast.error(error.response?.data?.message || 'Failed to submit');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleReview = async (submissionId, action) => {
+    if (action === 'reject' && (!rejectReasonMap[submissionId] || !rejectReasonMap[submissionId].trim())) {
+      toast.error('Please provide a reason for rejection');
+      return;
+    }
+
+    setReviewingId(submissionId);
+    try {
+      await api.put(`/tasks/${id}/submissions/${submissionId}/review`, {
+        action,
+        reviewNote: rejectReasonMap[submissionId] || '',
+      });
+      toast.success(`Submission ${action}d successfully!`);
+      setRejectReasonMap((prev) => {
+        const updated = { ...prev };
+        delete updated[submissionId];
+        return updated;
+      });
+      fetchTask();
+    } catch (error) {
+      toast.error(error.response?.data?.message || `Failed to ${action} submission`);
+    } finally {
+      setReviewingId(null);
     }
   };
 
@@ -158,9 +186,63 @@ const TaskDetail = () => {
           </div>
         )}
 
-        {hasSubmitted && (
-          <div className="mt-6 bg-green-50 border border-green-200 rounded-lg p-4">
-            <p className="text-green-700 font-medium">You have submitted your work for this task.</p>
+        {hasSubmitted && !isOwner && (
+          <div className="mt-6">
+            {submissions
+              .filter((s) => s.user?._id === user?._id)
+              .map((sub) => (
+                <div
+                  key={sub._id}
+                  className={`rounded-lg p-4 border ${
+                    sub.status === 'approved'
+                      ? 'bg-green-50 border-green-200'
+                      : sub.status === 'rejected'
+                      ? 'bg-red-50 border-red-200'
+                      : 'bg-yellow-50 border-yellow-200'
+                  }`}
+                >
+                  <div className="flex justify-between items-center mb-2">
+                    <p className={`font-medium ${
+                      sub.status === 'approved'
+                        ? 'text-green-700'
+                        : sub.status === 'rejected'
+                        ? 'text-red-700'
+                        : 'text-yellow-700'
+                    }`}>
+                      {sub.status === 'approved'
+                        ? 'Your submission has been accepted!'
+                        : sub.status === 'rejected'
+                        ? 'Your submission has been rejected.'
+                        : 'Your submission is pending review.'}
+                    </p>
+                    <span className={`text-sm px-2 py-1 rounded-full font-medium ${
+                      sub.status === 'approved' ? 'bg-green-100 text-green-800' :
+                      sub.status === 'rejected' ? 'bg-red-100 text-red-800' :
+                      'bg-yellow-100 text-yellow-800'
+                    }`}>
+                      {sub.status.charAt(0).toUpperCase() + sub.status.slice(1)}
+                    </span>
+                  </div>
+                  {sub.status === 'approved' && (
+                    <p className="text-sm text-green-600">
+                      Rs. {task.reward} has been credited to your wallet.
+                    </p>
+                  )}
+                  {sub.reviewNote && (
+                    <div className={`mt-2 text-sm ${
+                      sub.status === 'rejected' ? 'text-red-600' : 'text-green-600'
+                    }`}>
+                      <span className="font-medium">
+                        {sub.status === 'rejected' ? 'Rejection Reason:' : 'Review Note:'}
+                      </span>{' '}
+                      {sub.reviewNote}
+                    </div>
+                  )}
+                  <p className="text-xs text-gray-400 mt-2">
+                    Submitted on {new Date(sub.createdAt).toLocaleString()}
+                  </p>
+                </div>
+              ))}
           </div>
         )}
 
@@ -182,7 +264,61 @@ const TaskDetail = () => {
                     </span>
                   </div>
                   {sub.proofText && <p className="text-sm text-gray-600">{sub.proofText}</p>}
+                  {sub.proofImage && (
+                    <div className="mt-2">
+                      <a
+                        href={`${api.defaults.baseURL?.replace('/api', '')}/uploads/${sub.proofImage}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm text-indigo-600 hover:underline"
+                      >
+                        View Proof File
+                      </a>
+                    </div>
+                  )}
                   <p className="text-xs text-gray-400 mt-2">{new Date(sub.createdAt).toLocaleString()}</p>
+
+                  {sub.status === 'pending' && (
+                    <div className="mt-3 space-y-3 border-t pt-3">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Review Note {' '}
+                          <span className="text-gray-400 text-xs">(required for rejection)</span>
+                        </label>
+                        <textarea
+                          value={rejectReasonMap[sub._id] || ''}
+                          onChange={(e) =>
+                            setRejectReasonMap((prev) => ({ ...prev, [sub._id]: e.target.value }))
+                          }
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                          rows={2}
+                          placeholder="Provide a reason (compulsory for rejection)..."
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleReview(sub._id, 'approve')}
+                          disabled={reviewingId === sub._id}
+                          className="bg-green-600 text-white px-4 py-1.5 rounded-md text-sm hover:bg-green-700 transition disabled:opacity-50"
+                        >
+                          {reviewingId === sub._id ? 'Processing...' : 'Accept'}
+                        </button>
+                        <button
+                          onClick={() => handleReview(sub._id, 'reject')}
+                          disabled={reviewingId === sub._id}
+                          className="bg-red-600 text-white px-4 py-1.5 rounded-md text-sm hover:bg-red-700 transition disabled:opacity-50"
+                        >
+                          {reviewingId === sub._id ? 'Processing...' : 'Reject'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {sub.status !== 'pending' && sub.reviewNote && (
+                    <div className={`mt-2 text-sm ${sub.status === 'rejected' ? 'text-red-600' : 'text-green-600'}`}>
+                      <span className="font-medium">Review Note:</span> {sub.reviewNote}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

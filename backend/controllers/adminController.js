@@ -188,6 +188,15 @@ const handleSubmission = async (req, res) => {
       const poster = await User.findById(submission.task.postedBy);
       poster.walletBalance += submission.task.reward;
       await poster.save();
+
+      // Log refund transaction
+      await Transaction.create({
+        user: submission.task.postedBy,
+        type: 'deposit',
+        amount: submission.task.reward,
+        status: 'approved',
+        remarks: `Refund for rejected submission on task: ${submission.task.title}`,
+      });
     } else {
       return res.status(400).json({ message: 'Invalid action' });
     }

@@ -184,6 +184,85 @@ const submitTask = async (req, res) => {
   }
 };
 
+// PUT /api/tasks/:taskId/submissions/:submissionId/review
+const reviewSubmission = async (req, res) => {
+  try {
+    const { action, reviewNote } = req.body; // 'approve' or 'reject'
+
+    if (!['approve', 'reject'].includes(action)) {
+      return res.status(400).json({ message: 'Invalid action. Use approve or reject.' });
+    }
+
+    if (action === 'reject' && (!reviewNote || !reviewNote.trim())) {
+      return res.status(400).json({ message: 'Rejection reason is required.' });
+    }
+
+    const task = await Task.findById(req.params.taskId);
+    if (!task) {
+      return res.status(404).json({ message: 'Task not found' });
+    }
+
+    // Only the task poster can review submissions
+    if (task.postedBy.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: 'Only the task poster can review submissions' });
+    }
+
+    const submission = await Submission.findById(req.params.submissionId);
+    if (!submission) {
+      return res.status(404).json({ message: 'Submission not found' });
+    }
+
+    if (submission.task.toString() !== task._id.toString()) {
+      return res.status(400).json({ message: 'Submission does not belong to this task' });
+    }
+
+    if (submission.status !== 'pending') {
+      return res.status(400).json({ message: 'Submission already reviewed' });
+    }
+
+    if (action === 'approve') {
+      submission.status = 'approved';
+      submission.reviewNote = reviewNote || '';
+
+      // Credit worker's wallet
+      const worker = await User.findById(submission.user);
+      worker.walletBalance += task.reward;
+      await worker.save();
+
+      // Log earning transaction
+      await Transaction.create({
+        user: submission.user,
+        type: 'earning',
+        amount: task.reward,
+        status: 'approved',
+        remarks: `Earning from task: ${task.title}`,
+      });
+    } else {
+      submission.status = 'rejected';
+      submission.reviewNote = reviewNote.trim();
+
+      // Refund task poster
+      const poster = await User.findById(task.postedBy);
+      poster.walletBalance += task.reward;
+      await poster.save();
+
+      // Log refund transaction
+      await Transaction.create({
+        user: task.postedBy,
+        type: 'deposit',
+        amount: task.reward,
+        status: 'approved',
+        remarks: `Refund for rejected submission on task: ${task.title}`,
+      });
+    }
+
+    await submission.save();
+    res.json({ message: `Submission ${action}d successfully`, submission });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 module.exports = {
   createTask,
   getTasks,
@@ -192,4 +271,5 @@ module.exports = {
   getTaskById,
   enrollInTask,
   submitTask,
+  reviewSubmission,
 };

@@ -8,6 +8,7 @@ const {
   getTaskById,
   enrollInTask,
   submitTask,
+  reviewSubmission,
 } = require('../controllers/taskController');
 const { protect, verified } = require('../middleware/auth');
 const upload = require('../middleware/upload');
@@ -19,5 +20,6 @@ router.get('/:id', getTaskById);
 router.post('/', protect, verified, createTask);
 router.post('/:id/enroll', protect, enrollInTask);
 router.post('/:id/submit', protect, upload.single('proof'), submitTask);
+router.put('/:taskId/submissions/:submissionId/review', protect, reviewSubmission);
 
 module.exports = router;
