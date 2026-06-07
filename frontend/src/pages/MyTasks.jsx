@@ -6,6 +6,7 @@ const MyTasks = () => {
   const [postedTasks, setPostedTasks] = useState([]);
   const [enrolledTasks, setEnrolledTasks] = useState([]);
   const [activeTab, setActiveTab] = useState('posted');
+  const [enrolledFilter, setEnrolledFilter] = useState('all');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -26,7 +27,50 @@ const MyTasks = () => {
     fetchTasks();
   }, []);
 
-  const tasks = activeTab === 'posted' ? postedTasks : enrolledTasks;
+  // Categorize enrolled tasks by submission status
+  const getSubmissionCategory = (task) => {
+    if (!task.submissionStatus) return 'not_submitted';
+    return task.submissionStatus.status;
+  };
+
+  const enrolledCounts = {
+    all: enrolledTasks.length,
+    not_submitted: enrolledTasks.filter((t) => getSubmissionCategory(t) === 'not_submitted').length,
+    pending: enrolledTasks.filter((t) => getSubmissionCategory(t) === 'pending').length,
+    approved: enrolledTasks.filter((t) => getSubmissionCategory(t) === 'approved').length,
+    rejected: enrolledTasks.filter((t) => getSubmissionCategory(t) === 'rejected').length,
+  };
+
+  const filteredEnrolledTasks =
+    enrolledFilter === 'all'
+      ? enrolledTasks
+      : enrolledTasks.filter((t) => getSubmissionCategory(t) === enrolledFilter);
+
+  const tasks = activeTab === 'posted' ? postedTasks : filteredEnrolledTasks;
+
+  const statusBadge = (task) => {
+    const category = getSubmissionCategory(task);
+    const config = {
+      not_submitted: { label: 'Not Submitted', bg: 'bg-gray-100', text: 'text-gray-700' },
+      pending: { label: 'Pending Review', bg: 'bg-yellow-100', text: 'text-yellow-700' },
+      approved: { label: 'Approved', bg: 'bg-green-100', text: 'text-green-700' },
+      rejected: { label: 'Rejected', bg: 'bg-red-100', text: 'text-red-700' },
+    };
+    const c = config[category];
+    return (
+      <span className={`text-xs px-2 py-1 rounded-full font-medium ${c.bg} ${c.text}`}>
+        {c.label}
+      </span>
+    );
+  };
+
+  const filterButtons = [
+    { key: 'all', label: 'All' },
+    { key: 'not_submitted', label: 'Not Submitted' },
+    { key: 'pending', label: 'Pending' },
+    { key: 'approved', label: 'Approved' },
+    { key: 'rejected', label: 'Rejected' },
+  ];
 
   if (loading) {
     return (
@@ -63,25 +107,53 @@ const MyTasks = () => {
         </button>
       </div>
 
+      {/* Status filter tabs for enrolled tasks */}
+      {activeTab === 'enrolled' && enrolledTasks.length > 0 && (
+        <div className="flex flex-wrap gap-2 mb-6">
+          {filterButtons.map((btn) => (
+            <button
+              key={btn.key}
+              onClick={() => setEnrolledFilter(btn.key)}
+              className={`px-3 py-1.5 rounded-full text-sm font-medium transition ${
+                enrolledFilter === btn.key
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              }`}
+            >
+              {btn.label} ({enrolledCounts[btn.key]})
+            </button>
+          ))}
+        </div>
+      )}
+
       {tasks.length === 0 ? (
         <div className="text-center py-12 text-gray-500">
-          <p className="text-lg">No {activeTab} tasks yet</p>
+          <p className="text-lg">
+            {activeTab === 'posted'
+              ? 'No posted tasks yet'
+              : enrolledFilter === 'all'
+              ? 'No enrolled tasks yet'
+              : `No ${filterButtons.find((b) => b.key === enrolledFilter)?.label.toLowerCase()} tasks`}
+          </p>
           {activeTab === 'posted' ? (
             <Link to="/post-task" className="text-indigo-600 hover:underline mt-2 inline-block">
               Post your first task
             </Link>
-          ) : (
+          ) : enrolledFilter === 'all' ? (
             <Link to="/tasks" className="text-indigo-600 hover:underline mt-2 inline-block">
               Browse available tasks
             </Link>
-          )}
+          ) : null}
         </div>
       ) : (
         <div className="space-y-4">
           {tasks.map((task) => (
             <div key={task._id} className="bg-white rounded-lg shadow p-5 border flex justify-between items-center">
-              <div>
-                <h3 className="font-semibold text-gray-800">{task.title}</h3>
+              <div className="flex-1">
+                <div className="flex items-center gap-3 mb-1">
+                  <h3 className="font-semibold text-gray-800">{task.title}</h3>
+                  {activeTab === 'enrolled' && statusBadge(task)}
+                </div>
                 <div className="flex gap-4 text-sm text-gray-500 mt-1">
                   <span>Rs. {task.reward}</span>
                   <span>{task.enrolledUsers?.length || 0} / {task.maxWorkers} workers</span>
@@ -92,10 +164,15 @@ const MyTasks = () => {
                     {task.status}
                   </span>
                 </div>
+                {activeTab === 'enrolled' && task.submissionStatus?.status === 'rejected' && task.submissionStatus?.reviewNote && (
+                  <p className="text-sm text-red-500 mt-1">
+                    <span className="font-medium">Reason:</span> {task.submissionStatus.reviewNote}
+                  </p>
+                )}
               </div>
               <Link
                 to={`/tasks/${task._id}`}
-                className="bg-indigo-600 text-white text-sm px-4 py-2 rounded-md hover:bg-indigo-700 transition"
+                className="bg-indigo-600 text-white text-sm px-4 py-2 rounded-md hover:bg-indigo-700 transition ml-4"
               >
                 View
               </Link>

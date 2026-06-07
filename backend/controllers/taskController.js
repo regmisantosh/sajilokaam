@@ -87,8 +87,30 @@ const getMyEnrolledTasks = async (req, res) => {
   try {
     const tasks = await Task.find({ enrolledUsers: req.user._id })
       .populate('postedBy', 'name')
-      .sort({ createdAt: -1 });
-    res.json(tasks);
+      .sort({ createdAt: -1 })
+      .lean();
+
+    // Fetch user's submissions for all enrolled tasks
+    const taskIds = tasks.map((t) => t._id);
+    const submissions = await Submission.find({
+      task: { $in: taskIds },
+      user: req.user._id,
+    }).lean();
+
+    const submissionMap = {};
+    submissions.forEach((sub) => {
+      submissionMap[sub.task.toString()] = {
+        status: sub.status,
+        reviewNote: sub.reviewNote,
+      };
+    });
+
+    const tasksWithStatus = tasks.map((task) => ({
+      ...task,
+      submissionStatus: submissionMap[task._id.toString()] || null,
+    }));
+
+    res.json(tasksWithStatus);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
