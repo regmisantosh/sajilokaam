@@ -3,6 +3,68 @@ const Submission = require('../models/Submission');
 const User = require('../models/User');
 const Transaction = require('../models/Transaction');
 
+// Settle a single task that has passed its deadline.
+// Refunds the still-locked escrow (slots never paid out to a worker) back to the
+// poster and logs a transaction. Idempotent + concurrency-safe: the status is
+// atomically claimed, so it can only run once per task even if the background
+// sweep and a request hit it at the same time. Returns the task if it settled it,
+// otherwise null (not expired yet, or already settled).
+const settleExpiredTask = async (taskId) => {
+  const task = await Task.findOneAndUpdate(
+    { _id: taskId, status: { $in: ['open', 'closed'] }, deadline: { $lt: new Date() } },
+    { status: 'expired' },
+    { new: true }
+  );
+  if (!task) return null;
+
+  // Escrow already consumed: approved -> paid to worker, rejected -> refunded on review.
+  const [approvedCount, rejectedCount] = await Promise.all([
+    Submission.countDocuments({ task: task._id, status: 'approved' }),
+    Submission.countDocuments({ task: task._id, status: 'rejected' }),
+  ]);
+
+  const remainingSlots = task.maxWorkers - approvedCount - rejectedCount;
+  const refundAmount = remainingSlots > 0 ? remainingSlots * task.reward : 0;
+
+  if (refundAmount > 0) {
+    await User.findByIdAndUpdate(task.postedBy, { $inc: { walletBalance: refundAmount } });
+    await Transaction.create({
+      user: task.postedBy,
+      type: 'deposit',
+      amount: refundAmount,
+      status: 'approved',
+      remarks: `Refund for expired task: ${task.title}`,
+    });
+  }
+
+  // Any still-pending submissions can no longer be reviewed; their escrow was part
+  // of the refund above, so mark them rejected without any further wallet change.
+  await Submission.updateMany(
+    { task: task._id, status: 'pending' },
+    { status: 'rejected', reviewNote: 'Task expired before this submission was reviewed.' }
+  );
+
+  return task;
+};
+
+// Sweep all past-deadline tasks and settle them. Called on an interval from the
+// server so escrow is returned even if nobody opens the task.
+const sweepExpiredTasks = async () => {
+  const expired = await Task.find({
+    status: { $in: ['open', 'closed'] },
+    deadline: { $lt: new Date() },
+  }).select('_id');
+
+  for (const t of expired) {
+    try {
+      await settleExpiredTask(t._id);
+    } catch (error) {
+      console.error(`Failed to settle expired task ${t._id}:`, error.message);
+    }
+  }
+  return expired.length;
+};
+
 // POST /api/tasks - Create task (verified users only)
 const createTask = async (req, res) => {
   try {
@@ -119,6 +181,9 @@ const getMyEnrolledTasks = async (req, res) => {
 // GET /api/tasks/:id
 const getTaskById = async (req, res) => {
   try {
+    // Settle first so an expired task reflects its final status + refund on load
+    await settleExpiredTask(req.params.id);
+
     const task = await Task.findById(req.params.id)
       .populate('postedBy', 'name email')
       .populate('enrolledUsers', 'name');
@@ -140,9 +205,18 @@ const getTaskById = async (req, res) => {
 // POST /api/tasks/:id/enroll
 const enrollInTask = async (req, res) => {
   try {
+    // If the deadline has passed, settle it now and reject the enrollment
+    if (await settleExpiredTask(req.params.id)) {
+      return res.status(400).json({ message: 'Task has expired. Enrollment is closed.' });
+    }
+
     const task = await Task.findById(req.params.id);
     if (!task) {
       return res.status(404).json({ message: 'Task not found' });
+    }
+
+    if (new Date(task.deadline) < new Date()) {
+      return res.status(400).json({ message: 'Task has expired. Enrollment is closed.' });
     }
 
     if (task.status !== 'open') {
@@ -176,9 +250,16 @@ const enrollInTask = async (req, res) => {
 // POST /api/tasks/:id/submit
 const submitTask = async (req, res) => {
   try {
+    // Settle if the deadline passed; work can't be submitted to an expired task
+    await settleExpiredTask(req.params.id);
+
     const task = await Task.findById(req.params.id);
     if (!task) {
       return res.status(404).json({ message: 'Task not found' });
+    }
+
+    if (task.status === 'expired' || new Date(task.deadline) < new Date()) {
+      return res.status(400).json({ message: 'Task has expired. Submissions are closed.' });
     }
 
     if (!task.enrolledUsers.includes(req.user._id)) {
@@ -219,9 +300,18 @@ const reviewSubmission = async (req, res) => {
       return res.status(400).json({ message: 'Rejection reason is required.' });
     }
 
+    // Settle if the deadline passed before we act on any escrow movement
+    await settleExpiredTask(req.params.taskId);
+
     const task = await Task.findById(req.params.taskId);
     if (!task) {
       return res.status(404).json({ message: 'Task not found' });
+    }
+
+    if (task.status === 'expired') {
+      return res.status(400).json({
+        message: 'Task has expired and its remaining escrow was refunded. Submissions can no longer be reviewed.',
+      });
     }
 
     // Only the task poster can review submissions
@@ -294,4 +384,5 @@ module.exports = {
   enrollInTask,
   submitTask,
   reviewSubmission,
+  sweepExpiredTasks,
 };

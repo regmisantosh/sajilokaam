@@ -8,6 +8,7 @@ const authRoutes = require('./routes/authRoutes');
 const taskRoutes = require('./routes/taskRoutes');
 const walletRoutes = require('./routes/walletRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const { sweepExpiredTasks } = require('./controllers/taskController');
 
 const app = express();
 
@@ -39,7 +40,17 @@ app.use((err, req, res, next) => {
   res.status(500).json({ message: err.message || 'Something went wrong' });
 });
 
+// Periodically refund escrow for tasks whose deadline has passed
+const EXPIRY_SWEEP_INTERVAL = 5 * 60 * 1000; // 5 minutes
+const startExpirySweep = () => {
+  const run = () =>
+    sweepExpiredTasks().catch((err) => console.error('Expiry sweep failed:', err.message));
+  run(); // run once at startup
+  setInterval(run, EXPIRY_SWEEP_INTERVAL);
+};
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`SajiloKaam server running on port ${PORT}`);
+  startExpirySweep();
 });

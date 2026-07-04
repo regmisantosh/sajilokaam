@@ -106,6 +106,7 @@ const TaskDetail = () => {
   const isOwner = user && task.postedBy._id === user._id;
   const hasSubmitted = submissions.some((s) => s.user?._id === user?._id);
   const spotsLeft = task.maxWorkers - task.enrolledUsers.length;
+  const isExpired = task.status === 'expired' || new Date(task.deadline) < new Date();
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
@@ -115,6 +116,7 @@ const TaskDetail = () => {
           <span className={`px-3 py-1 rounded-full text-sm font-medium ${
             task.status === 'open' ? 'bg-green-100 text-green-800' :
             task.status === 'closed' ? 'bg-yellow-100 text-yellow-800' :
+            task.status === 'expired' ? 'bg-red-100 text-red-800' :
             'bg-gray-100 text-gray-800'
           }`}>
             {task.status.charAt(0).toUpperCase() + task.status.slice(1)}
@@ -142,7 +144,7 @@ const TaskDetail = () => {
         )}
 
         {/* Action Buttons */}
-        {user && !isOwner && !isEnrolled && task.status === 'open' && (
+        {user && !isOwner && !isEnrolled && task.status === 'open' && !isExpired && (
           <button
             onClick={handleEnroll}
             className="bg-indigo-600 text-white px-6 py-2 rounded-md hover:bg-indigo-700 transition"
@@ -151,8 +153,17 @@ const TaskDetail = () => {
           </button>
         )}
 
+        {/* Expired notice */}
+        {isExpired && !isOwner && !hasSubmitted && (
+          <div className="bg-red-50 border border-red-200 text-red-700 rounded-md px-4 py-3 text-sm">
+            {isEnrolled
+              ? 'This task has expired. The submission window is closed.'
+              : 'This task has expired. Enrollment is closed.'}
+          </div>
+        )}
+
         {/* Submission Form */}
-        {isEnrolled && !hasSubmitted && (
+        {isEnrolled && !hasSubmitted && !isExpired && (
           <div className="mt-8 bg-gray-50 rounded-lg p-6">
             <h2 className="text-lg font-semibold text-gray-800 mb-4">Submit Your Work</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
