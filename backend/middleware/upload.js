@@ -10,10 +10,6 @@ const storage = new CloudinaryStorage({
   cloudinary,
   params: () => ({
     folder: 'sajilokaam',
-    // `auto` routes images and PDFs through the image pipeline, so a PDF is
-    // delivered from an /image/upload/ URL. NOTE: PDF delivery must be enabled
-    // once in the Cloudinary console (Settings → Security → "PDF and ZIP files
-    // delivery"), otherwise Cloudinary returns "Customer is marked as untrusted".
     resource_type: 'auto',
     public_id: `${Date.now()}-${Math.round(Math.random() * 1e9)}`,
   }),
