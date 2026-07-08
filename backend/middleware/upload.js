@@ -1,13 +1,24 @@
 const multer = require('multer');
 const path = require('path');
+const { CloudinaryStorage } = require('multer-storage-cloudinary');
+const cloudinary = require('../config/cloudinary');
 
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, path.join(__dirname, '../uploads'));
-  },
-  filename: function (req, file, cb) {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    cb(null, uniqueSuffix + path.extname(file.originalname));
+// Store uploads in Cloudinary. Default delivery type is `upload`, which yields
+// a permanent, publicly-accessible URL (anyone with the link can open it, and
+// it never expires) — no signing required.
+const storage = new CloudinaryStorage({
+  cloudinary,
+  params: (req, file) => {
+    const isPdf = file.mimetype === 'application/pdf';
+    return {
+      folder: 'sajilokaam',
+      // PDFs must be uploaded as `raw`; images as `image`.
+      resource_type: isPdf ? 'raw' : 'image',
+      // Keep a unique, collision-free public id.
+      public_id: `${Date.now()}-${Math.round(Math.random() * 1e9)}`,
+      // Preserve the original extension for raw (PDF) files.
+      format: isPdf ? 'pdf' : undefined,
+    };
   },
 });
 

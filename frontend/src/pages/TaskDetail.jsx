@@ -278,7 +278,11 @@ const TaskDetail = () => {
                   {sub.proofImage && (
                     <div className="mt-2">
                       <a
-                        href={`${api.defaults.baseURL?.replace('/api', '')}/uploads/${sub.proofImage}`}
+                        href={
+                          /^https?:\/\//.test(sub.proofImage)
+                            ? sub.proofImage
+                            : `${api.defaults.baseURL?.replace('/api', '')}/uploads/${sub.proofImage}`
+                        }
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-sm text-indigo-600 hover:underline"

@@ -120,7 +120,7 @@ const submitVerification = async (req, res) => {
       return res.status(400).json({ message: 'Please upload a verification document' });
     }
 
-    user.verificationDoc = req.file.filename;
+    user.verificationDoc = req.file.path; // Cloudinary public URL
     user.verificationStatus = 'pending';
     await user.save();
 
