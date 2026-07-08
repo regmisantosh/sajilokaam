@@ -13,6 +13,37 @@ const getUsers = async (req, res) => {
   }
 };
 
+// GET /api/admin/users/:id  — user profile + their transactions
+// Query: type (earning|deposit|withdrawal|task_payment|all), search (remarks), page, limit
+const getUserDetail = async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const { type, search } = req.query;
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.max(1, parseInt(req.query.limit) || 10);
+
+    const filter = { user: user._id };
+    if (type && type !== 'all') filter.type = type;
+    if (search) filter.remarks = { $regex: search, $options: 'i' };
+
+    const [transactions, total] = await Promise.all([
+      Transaction.find(filter)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+      Transaction.countDocuments(filter),
+    ]);
+
+    res.json({ user, transactions, total, page, pages: Math.ceil(total / limit) || 1 });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 // PUT /api/admin/users/:id/verify
 const verifyUser = async (req, res) => {
   try {
@@ -218,6 +249,7 @@ const getStats = async (req, res) => {
 
 module.exports = {
   getUsers,
+  getUserDetail,
   verifyUser,
   changeUserRole,
   getAllTasks,

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const {
   getUsers,
+  getUserDetail,
   verifyUser,
   changeUserRole,
   getAllTasks,
@@ -18,6 +19,7 @@ router.use(protect, admin);
 
 router.get('/stats', getStats);
 router.get('/users', getUsers);
+router.get('/users/:id', getUserDetail);
 router.put('/users/:id/verify', verifyUser);
 router.put('/users/:id/role', changeUserRole);
 router.get('/tasks', getAllTasks);

@@ -19,6 +19,7 @@ import Profile from './pages/Profile';
 import VerifyAccount from './pages/VerifyAccount';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import ManageUsers from './pages/admin/ManageUsers';
+import UserDetail from './pages/admin/UserDetail';
 import ManageTasks from './pages/admin/ManageTasks';
 import ManageTransactions from './pages/admin/ManageTransactions';
 
@@ -47,6 +48,7 @@ function App() {
               {/* Admin Routes */}
               <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
               <Route path="/admin/users" element={<AdminRoute><ManageUsers /></AdminRoute>} />
+              <Route path="/admin/users/:id" element={<AdminRoute><UserDetail /></AdminRoute>} />
               <Route path="/admin/tasks" element={<AdminRoute><ManageTasks /></AdminRoute>} />
               <Route path="/admin/transactions" element={<AdminRoute><ManageTransactions /></AdminRoute>} />
             </Routes>

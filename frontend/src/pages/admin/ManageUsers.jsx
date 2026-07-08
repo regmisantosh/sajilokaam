@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
 
@@ -59,7 +60,11 @@ const ManageUsers = () => {
           <tbody>
             {users.map((u) => (
               <tr key={u._id} className="border-t">
-                <td className="px-4 py-3 font-medium">{u.name}</td>
+                <td className="px-4 py-3 font-medium">
+                  <Link to={`/admin/users/${u._id}`} className="text-indigo-600 hover:underline">
+                    {u.name}
+                  </Link>
+                </td>
                 <td className="px-4 py-3 text-gray-500">{u.email}</td>
                 <td className="px-4 py-3 capitalize">{u.role}</td>
                 <td className="px-4 py-3">
