@@ -31,16 +31,6 @@ const ManageUsers = () => {
     }
   };
 
-  const handleRoleChange = async (userId, role) => {
-    try {
-      await api.put(`/admin/users/${userId}/role`, { role });
-      toast.success(`Role changed to ${role}`);
-      fetchUsers();
-    } catch (error) {
-      toast.error('Action failed');
-    }
-  };
-
   if (loading) {
     return (
       <div className="flex justify-center items-center min-h-screen">
@@ -71,16 +61,7 @@ const ManageUsers = () => {
               <tr key={u._id} className="border-t">
                 <td className="px-4 py-3 font-medium">{u.name}</td>
                 <td className="px-4 py-3 text-gray-500">{u.email}</td>
-                <td className="px-4 py-3">
-                  <select
-                    value={u.role}
-                    onChange={(e) => handleRoleChange(u._id, e.target.value)}
-                    className="text-sm border border-gray-300 rounded px-2 py-1"
-                  >
-                    <option value="user">User</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                </td>
+                <td className="px-4 py-3 capitalize">{u.role}</td>
                 <td className="px-4 py-3">
                   <span className={`px-2 py-1 rounded-full text-xs ${
                     u.isVerified ? 'bg-green-100 text-green-800' :

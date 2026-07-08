@@ -42,25 +42,10 @@ const verifyUser = async (req, res) => {
 };
 
 // PUT /api/admin/users/:id/role
-const changeUserRole = async (req, res) => {
-  try {
-    const { role } = req.body;
-    const user = await User.findById(req.params.id);
-
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-
-    if (!['user', 'admin'].includes(role)) {
-      return res.status(400).json({ message: 'Invalid role' });
-    }
-
-    user.role = role;
-    await user.save();
-    res.json({ message: `User role changed to ${role}`, user });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
+const changeUserRole = (req, res) => {
+  // Role changes are disabled: admins cannot promote or demote anyone.
+  // Admins are managed directly in the database.
+  return res.status(403).json({ message: 'Changing user roles is not allowed' });
 };
 
 // GET /api/admin/tasks
