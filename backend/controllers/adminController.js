@@ -84,8 +84,26 @@ const getAllTasks = async (req, res) => {
   try {
     const tasks = await Task.find()
       .populate('postedBy', 'name email')
+      .populate('enrolledUsers', 'name email')
       .sort({ createdAt: -1 });
-    res.json(tasks);
+
+    // Attach each task's submissions (with the submitting user) so the admin
+    // can see who is in what stage, their note, and any uploaded proof.
+    const submissions = await Submission.find({ task: { $in: tasks.map((t) => t._id) } })
+      .populate('user', 'name email')
+      .sort({ createdAt: -1 });
+
+    const byTask = {};
+    submissions.forEach((s) => {
+      (byTask[s.task] = byTask[s.task] || []).push(s);
+    });
+
+    const result = tasks.map((t) => ({
+      ...t.toObject(),
+      submissions: byTask[t._id] || [],
+    }));
+
+    res.json(result);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
