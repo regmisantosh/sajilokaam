@@ -13,6 +13,37 @@ const getUsers = async (req, res) => {
   }
 };
 
+// GET /api/admin/users/:id  — user profile + their transactions
+// Query: type (earning|deposit|withdrawal|task_payment|all), search (remarks), page, limit
+const getUserDetail = async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const { type, search } = req.query;
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.max(1, parseInt(req.query.limit) || 10);
+
+    const filter = { user: user._id };
+    if (type && type !== 'all') filter.type = type;
+    if (search) filter.remarks = { $regex: search, $options: 'i' };
+
+    const [transactions, total] = await Promise.all([
+      Transaction.find(filter)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+      Transaction.countDocuments(filter),
+    ]);
+
+    res.json({ user, transactions, total, page, pages: Math.ceil(total / limit) || 1 });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 // PUT /api/admin/users/:id/verify
 const verifyUser = async (req, res) => {
   try {
@@ -42,25 +73,10 @@ const verifyUser = async (req, res) => {
 };
 
 // PUT /api/admin/users/:id/role
-const changeUserRole = async (req, res) => {
-  try {
-    const { role } = req.body;
-    const user = await User.findById(req.params.id);
-
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-
-    if (!['user', 'admin'].includes(role)) {
-      return res.status(400).json({ message: 'Invalid role' });
-    }
-
-    user.role = role;
-    await user.save();
-    res.json({ message: `User role changed to ${role}`, user });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
+const changeUserRole = (req, res) => {
+  // Role changes are disabled: admins cannot promote or demote anyone.
+  // Admins are managed directly in the database.
+  return res.status(403).json({ message: 'Changing user roles is not allowed' });
 };
 
 // GET /api/admin/tasks
@@ -68,8 +84,26 @@ const getAllTasks = async (req, res) => {
   try {
     const tasks = await Task.find()
       .populate('postedBy', 'name email')
+      .populate('enrolledUsers', 'name email')
       .sort({ createdAt: -1 });
-    res.json(tasks);
+
+    // Attach each task's submissions (with the submitting user) so the admin
+    // can see who is in what stage, their note, and any uploaded proof.
+    const submissions = await Submission.find({ task: { $in: tasks.map((t) => t._id) } })
+      .populate('user', 'name email')
+      .sort({ createdAt: -1 });
+
+    const byTask = {};
+    submissions.forEach((s) => {
+      (byTask[s.task] = byTask[s.task] || []).push(s);
+    });
+
+    const result = tasks.map((t) => ({
+      ...t.toObject(),
+      submissions: byTask[t._id] || [],
+    }));
+
+    res.json(result);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -233,6 +267,7 @@ const getStats = async (req, res) => {
 
 module.exports = {
   getUsers,
+  getUserDetail,
   verifyUser,
   changeUserRole,
   getAllTasks,
