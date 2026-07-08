@@ -61,6 +61,7 @@ const ManageUsers = () => {
               <th className="px-4 py-3">Email</th>
               <th className="px-4 py-3">Role</th>
               <th className="px-4 py-3">Verified</th>
+              <th className="px-4 py-3">Document</th>
               <th className="px-4 py-3">Balance</th>
               <th className="px-4 py-3">Actions</th>
             </tr>
@@ -89,24 +90,44 @@ const ManageUsers = () => {
                     {u.isVerified ? 'Verified' : u.verificationStatus}
                   </span>
                 </td>
+                <td className="px-4 py-3">
+                  {u.verificationDoc ? (
+                    <a
+                      href={
+                        /^https?:\/\//.test(u.verificationDoc)
+                          ? u.verificationDoc
+                          : `${api.defaults.baseURL?.replace('/api', '')}/uploads/${u.verificationDoc}`
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-indigo-600 hover:underline"
+                    >
+                      View
+                    </a>
+                  ) : (
+                    <span className="text-gray-400">—</span>
+                  )}
+                </td>
                 <td className="px-4 py-3">Rs. {u.walletBalance}</td>
                 <td className="px-4 py-3">
-                  {u.verificationStatus === 'pending' && (
-                    <div className="flex gap-2">
+                  <div className="flex gap-2">
+                    {!u.isVerified && (
                       <button
                         onClick={() => handleVerify(u._id, 'approve')}
                         className="bg-green-500 text-white px-3 py-1 rounded text-xs hover:bg-green-600"
                       >
-                        Approve
+                        {u.verificationStatus === 'pending' ? 'Approve' : 'Verify'}
                       </button>
+                    )}
+                    {(u.verificationStatus === 'pending' || u.isVerified) && (
                       <button
                         onClick={() => handleVerify(u._id, 'reject')}
                         className="bg-red-500 text-white px-3 py-1 rounded text-xs hover:bg-red-600"
                       >
-                        Reject
+                        {u.isVerified ? 'Revoke' : 'Reject'}
                       </button>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
