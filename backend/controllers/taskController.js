@@ -278,7 +278,7 @@ const submitTask = async (req, res) => {
       task: task._id,
       user: req.user._id,
       proofText: req.body.proofText || '',
-      proofImage: req.file ? req.file.filename : null,
+      proofImage: req.file ? req.file.path : null, // Cloudinary public URL
     });
 
     res.status(201).json(submission);
