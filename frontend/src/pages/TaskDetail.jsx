@@ -4,6 +4,18 @@ import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
 
+const statusBadge = {
+  open: 'badge-success',
+  approved: 'badge-success',
+  completed: 'badge-brand',
+  closed: 'badge-warning',
+  pending: 'badge-warning',
+  expired: 'badge-danger',
+  rejected: 'badge-danger',
+};
+const badgeFor = (s) => statusBadge[s] || 'badge-neutral';
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
 const TaskDetail = () => {
   const { id } = useParams();
   const { user } = useAuth();
@@ -92,14 +104,14 @@ const TaskDetail = () => {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+      <div className="flex justify-center items-center min-h-[60vh]">
+        <div className="spinner h-12 w-12" />
       </div>
     );
   }
 
   if (!task) {
-    return <div className="text-center py-12 text-gray-500">Task not found</div>;
+    return <div className="empty-state">Task not found</div>;
   }
 
   const isEnrolled = user && task.enrolledUsers.some((u) => u._id === user._id);
@@ -110,52 +122,42 @@ const TaskDetail = () => {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
-      <div className="bg-white rounded-lg shadow-md p-8">
-        <div className="flex justify-between items-start mb-4">
-          <h1 className="text-3xl font-bold text-gray-800">{task.title}</h1>
-          <span className={`px-3 py-1 rounded-full text-sm font-medium ${
-            task.status === 'open' ? 'bg-green-100 text-green-800' :
-            task.status === 'closed' ? 'bg-yellow-100 text-yellow-800' :
-            task.status === 'expired' ? 'bg-red-100 text-red-800' :
-            'bg-gray-100 text-gray-800'
-          }`}>
-            {task.status.charAt(0).toUpperCase() + task.status.slice(1)}
-          </span>
+      <div className="card p-8">
+        <div className="flex justify-between items-start gap-4 mb-5">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">{task.title}</h1>
+          <span className={`badge shrink-0 ${badgeFor(task.status)}`}>{cap(task.status)}</span>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-4 mb-6 text-sm text-gray-600">
-          <p><span className="font-medium">Category:</span> {task.category}</p>
-          <p><span className="font-medium">Reward:</span> <span className="text-green-600 font-bold">Rs. {task.reward}</span></p>
-          <p><span className="font-medium">Posted by:</span> {task.postedBy.name}</p>
-          <p><span className="font-medium">Deadline:</span> {new Date(task.deadline).toLocaleDateString()}</p>
-          <p><span className="font-medium">Workers:</span> {task.enrolledUsers.length} / {task.maxWorkers} ({spotsLeft} spots left)</p>
+        <div className="grid sm:grid-cols-2 gap-3 mb-6 text-sm text-muted">
+          <p><span className="font-medium text-foreground">Category:</span> {task.category}</p>
+          <p><span className="font-medium text-foreground">Reward:</span> <span className="text-primary font-bold">Rs. {task.reward}</span></p>
+          <p><span className="font-medium text-foreground">Posted by:</span> {task.postedBy.name}</p>
+          <p><span className="font-medium text-foreground">Deadline:</span> {new Date(task.deadline).toLocaleDateString()}</p>
+          <p><span className="font-medium text-foreground">Workers:</span> {task.enrolledUsers.length} / {task.maxWorkers} ({spotsLeft} spots left)</p>
         </div>
 
         <div className="mb-6">
-          <h2 className="text-lg font-semibold text-gray-800 mb-2">Description</h2>
-          <p className="text-gray-600 whitespace-pre-wrap">{task.description}</p>
+          <h2 className="section-title mb-2">Description</h2>
+          <p className="text-muted whitespace-pre-wrap">{task.description}</p>
         </div>
 
         {task.instructions && (
           <div className="mb-6">
-            <h2 className="text-lg font-semibold text-gray-800 mb-2">Instructions</h2>
-            <p className="text-gray-600 whitespace-pre-wrap">{task.instructions}</p>
+            <h2 className="section-title mb-2">Instructions</h2>
+            <p className="text-muted whitespace-pre-wrap">{task.instructions}</p>
           </div>
         )}
 
         {/* Action Buttons */}
         {user && !isOwner && !isEnrolled && task.status === 'open' && !isExpired && (
-          <button
-            onClick={handleEnroll}
-            className="bg-indigo-600 text-white px-6 py-2 rounded-md hover:bg-indigo-700 transition"
-          >
+          <button onClick={handleEnroll} className="btn btn-primary">
             Enroll in Task
           </button>
         )}
 
         {/* Expired notice */}
         {isExpired && !isOwner && !hasSubmitted && (
-          <div className="bg-red-50 border border-red-200 text-red-700 rounded-md px-4 py-3 text-sm">
+          <div className="alert alert-danger">
             {isEnrolled
               ? 'This task has expired. The submission window is closed.'
               : 'This task has expired. Enrollment is closed.'}
@@ -164,33 +166,29 @@ const TaskDetail = () => {
 
         {/* Submission Form */}
         {isEnrolled && !hasSubmitted && !isExpired && (
-          <div className="mt-8 bg-gray-50 rounded-lg p-6">
-            <h2 className="text-lg font-semibold text-gray-800 mb-4">Submit Your Work</h2>
+          <div className="mt-8 bg-surface-2 rounded-[var(--radius)] p-6 border border-border">
+            <h2 className="section-title mb-4">Submit Your Work</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Proof / Description</label>
+                <label className="label">Proof / Description</label>
                 <textarea
                   value={proofText}
                   onChange={(e) => setProofText(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500 outline-none"
+                  className="textarea"
                   rows={4}
                   placeholder="Describe your completed work..."
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Upload Proof (optional)</label>
+                <label className="label">Upload Proof (optional)</label>
                 <input
                   type="file"
                   onChange={(e) => setProofFile(e.target.files[0])}
-                  className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+                  className="w-full text-sm text-muted file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-primary-soft file:text-primary-soft-foreground file:font-medium hover:file:opacity-80 file:cursor-pointer"
                   accept="image/*,.pdf"
                 />
               </div>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="bg-green-600 text-white px-6 py-2 rounded-md hover:bg-green-700 transition disabled:opacity-50"
-              >
+              <button type="submit" disabled={submitting} className="btn btn-primary">
                 {submitting ? 'Submitting...' : 'Submit Work'}
               </button>
             </form>
@@ -204,52 +202,32 @@ const TaskDetail = () => {
               .map((sub) => (
                 <div
                   key={sub._id}
-                  className={`rounded-lg p-4 border ${
-                    sub.status === 'approved'
-                      ? 'bg-green-50 border-green-200'
-                      : sub.status === 'rejected'
-                      ? 'bg-red-50 border-red-200'
-                      : 'bg-yellow-50 border-yellow-200'
+                  className={`alert ${
+                    sub.status === 'approved' ? 'alert-brand' : sub.status === 'rejected' ? 'alert-danger' : 'alert-warning'
                   }`}
                 >
-                  <div className="flex justify-between items-center mb-2">
-                    <p className={`font-medium ${
-                      sub.status === 'approved'
-                        ? 'text-green-700'
-                        : sub.status === 'rejected'
-                        ? 'text-red-700'
-                        : 'text-yellow-700'
-                    }`}>
+                  <div className="flex justify-between items-center gap-3 mb-2">
+                    <p className="font-medium">
                       {sub.status === 'approved'
                         ? 'Your submission has been accepted!'
                         : sub.status === 'rejected'
                         ? 'Your submission has been rejected.'
                         : 'Your submission is pending review.'}
                     </p>
-                    <span className={`text-sm px-2 py-1 rounded-full font-medium ${
-                      sub.status === 'approved' ? 'bg-green-100 text-green-800' :
-                      sub.status === 'rejected' ? 'bg-red-100 text-red-800' :
-                      'bg-yellow-100 text-yellow-800'
-                    }`}>
-                      {sub.status.charAt(0).toUpperCase() + sub.status.slice(1)}
-                    </span>
+                    <span className={`badge shrink-0 ${badgeFor(sub.status)}`}>{cap(sub.status)}</span>
                   </div>
                   {sub.status === 'approved' && (
-                    <p className="text-sm text-green-600">
-                      Rs. {task.reward} has been credited to your wallet.
-                    </p>
+                    <p className="text-sm">Rs. {task.reward} has been credited to your wallet.</p>
                   )}
                   {sub.reviewNote && (
-                    <div className={`mt-2 text-sm ${
-                      sub.status === 'rejected' ? 'text-red-600' : 'text-green-600'
-                    }`}>
+                    <div className="mt-2 text-sm">
                       <span className="font-medium">
                         {sub.status === 'rejected' ? 'Rejection Reason:' : 'Review Note:'}
                       </span>{' '}
                       {sub.reviewNote}
                     </div>
                   )}
-                  <p className="text-xs text-gray-400 mt-2">
+                  <p className="text-xs text-muted mt-2">
                     Submitted on {new Date(sub.createdAt).toLocaleString()}
                   </p>
                 </div>
@@ -260,21 +238,15 @@ const TaskDetail = () => {
         {/* Submissions list (visible to task owner) */}
         {isOwner && submissions.length > 0 && (
           <div className="mt-8">
-            <h2 className="text-lg font-semibold text-gray-800 mb-4">Submissions ({submissions.length})</h2>
+            <h2 className="section-title mb-4">Submissions ({submissions.length})</h2>
             <div className="space-y-4">
               {submissions.map((sub) => (
-                <div key={sub._id} className="bg-gray-50 rounded-lg p-4 border">
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="font-medium">{sub.user?.name}</span>
-                    <span className={`text-sm px-2 py-1 rounded-full ${
-                      sub.status === 'approved' ? 'bg-green-100 text-green-800' :
-                      sub.status === 'rejected' ? 'bg-red-100 text-red-800' :
-                      'bg-yellow-100 text-yellow-800'
-                    }`}>
-                      {sub.status}
-                    </span>
+                <div key={sub._id} className="bg-surface-2 rounded-[var(--radius)] p-4 border border-border">
+                  <div className="flex justify-between items-center gap-3 mb-2">
+                    <span className="font-medium text-foreground">{sub.user?.name}</span>
+                    <span className={`badge ${badgeFor(sub.status)}`}>{sub.status}</span>
                   </div>
-                  {sub.proofText && <p className="text-sm text-gray-600">{sub.proofText}</p>}
+                  {sub.proofText && <p className="text-sm text-muted">{sub.proofText}</p>}
                   {sub.proofImage && (
                     <div className="mt-2">
                       <a
@@ -285,27 +257,27 @@ const TaskDetail = () => {
                         }
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-sm text-indigo-600 hover:underline"
+                        className="text-sm text-primary hover:underline"
                       >
                         View Proof File
                       </a>
                     </div>
                   )}
-                  <p className="text-xs text-gray-400 mt-2">{new Date(sub.createdAt).toLocaleString()}</p>
+                  <p className="text-xs text-muted mt-2">{new Date(sub.createdAt).toLocaleString()}</p>
 
                   {sub.status === 'pending' && (
-                    <div className="mt-3 space-y-3 border-t pt-3">
+                    <div className="mt-3 space-y-3 border-t border-border pt-3">
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          Review Note {' '}
-                          <span className="text-gray-400 text-xs">(required for rejection)</span>
+                        <label className="label">
+                          Review Note{' '}
+                          <span className="text-muted text-xs font-normal">(required for rejection)</span>
                         </label>
                         <textarea
                           value={rejectReasonMap[sub._id] || ''}
                           onChange={(e) =>
                             setRejectReasonMap((prev) => ({ ...prev, [sub._id]: e.target.value }))
                           }
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                          className="textarea text-sm"
                           rows={2}
                           placeholder="Provide a reason (compulsory for rejection)..."
                         />
@@ -314,14 +286,14 @@ const TaskDetail = () => {
                         <button
                           onClick={() => handleReview(sub._id, 'approve')}
                           disabled={reviewingId === sub._id}
-                          className="bg-green-600 text-white px-4 py-1.5 rounded-md text-sm hover:bg-green-700 transition disabled:opacity-50"
+                          className="btn btn-primary btn-sm"
                         >
                           {reviewingId === sub._id ? 'Processing...' : 'Accept'}
                         </button>
                         <button
                           onClick={() => handleReview(sub._id, 'reject')}
                           disabled={reviewingId === sub._id}
-                          className="bg-red-600 text-white px-4 py-1.5 rounded-md text-sm hover:bg-red-700 transition disabled:opacity-50"
+                          className="btn btn-danger btn-sm"
                         >
                           {reviewingId === sub._id ? 'Processing...' : 'Reject'}
                         </button>
@@ -330,8 +302,8 @@ const TaskDetail = () => {
                   )}
 
                   {sub.status !== 'pending' && sub.reviewNote && (
-                    <div className={`mt-2 text-sm ${sub.status === 'rejected' ? 'text-red-600' : 'text-green-600'}`}>
-                      <span className="font-medium">Review Note:</span> {sub.reviewNote}
+                    <div className="mt-2 text-sm text-muted">
+                      <span className="font-medium text-foreground">Review Note:</span> {sub.reviewNote}
                     </div>
                   )}
                 </div>

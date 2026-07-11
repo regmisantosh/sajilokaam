@@ -23,6 +23,21 @@ const protect = async (req, res, next) => {
   }
 };
 
+// Like protect, but never rejects: sets req.user when a valid token is present,
+// otherwise continues as a guest. For public routes that personalize when logged in.
+const optionalAuth = async (req, res, next) => {
+  const header = req.headers.authorization;
+  if (header && header.startsWith('Bearer')) {
+    try {
+      const decoded = jwt.verify(header.split(' ')[1], process.env.JWT_SECRET);
+      req.user = await User.findById(decoded.id);
+    } catch (error) {
+      // ignore — treat as guest
+    }
+  }
+  next();
+};
+
 const verified = (req, res, next) => {
   if (req.user && req.user.isVerified) {
     next();
@@ -31,4 +46,4 @@ const verified = (req, res, next) => {
   }
 };
 
-module.exports = { protect, verified };
+module.exports = { protect, optionalAuth, verified };

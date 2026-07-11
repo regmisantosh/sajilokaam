@@ -27,7 +27,7 @@ function App() {
   return (
     <AuthProvider>
       <Router>
-        <div className="flex flex-col min-h-screen bg-gray-50">
+        <div className="flex flex-col min-h-screen bg-background text-foreground">
           <Navbar />
           <main className="flex-1">
             <Routes>
@@ -55,7 +55,16 @@ function App() {
           </main>
           <Footer />
         </div>
-        <Toaster position="top-right" />
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            style: {
+              background: 'var(--color-surface)',
+              color: 'var(--color-foreground)',
+              border: '1px solid var(--color-border)',
+            },
+          }}
+        />
       </Router>
     </AuthProvider>
   );

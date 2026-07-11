@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
 
+const txBadge = { approved: 'badge-success', rejected: 'badge-danger', pending: 'badge-warning' };
+
 const ManageTransactions = () => {
   const [transactions, setTransactions] = useState([]);
   const [filter, setFilter] = useState('pending');
@@ -35,81 +37,63 @@ const ManageTransactions = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <h1 className="text-3xl font-bold text-gray-800 mb-6">Manage Transactions</h1>
+    <div className="page">
+      <h1 className="page-title mb-6">Manage Transactions</h1>
 
-      <div className="flex gap-3 mb-6">
+      <div className="flex flex-wrap gap-2 mb-6">
         {['pending', 'approved', 'rejected', 'all'].map((f) => (
-          <button
-            key={f}
-            onClick={() => setFilter(f)}
-            className={`px-4 py-2 rounded-md text-sm font-medium transition ${
-              filter === f ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-            }`}
-          >
+          <button key={f} onClick={() => setFilter(f)} className={`tab ${filter === f ? 'tab-active' : ''}`}>
             {f.charAt(0).toUpperCase() + f.slice(1)}
           </button>
         ))}
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+        <div className="flex justify-center py-16">
+          <div className="spinner h-12 w-12" />
         </div>
       ) : (
-        <div className="bg-white rounded-lg shadow overflow-x-auto">
+        <div className="card overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-gray-50">
-              <tr className="text-left text-gray-500">
-                <th className="px-4 py-3">User</th>
-                <th className="px-4 py-3">Type</th>
-                <th className="px-4 py-3">Amount</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Remarks</th>
-                <th className="px-4 py-3">Date</th>
-                <th className="px-4 py-3">Actions</th>
+            <thead className="bg-surface-2">
+              <tr className="text-left text-muted">
+                <th className="px-4 py-3 font-medium">User</th>
+                <th className="px-4 py-3 font-medium">Type</th>
+                <th className="px-4 py-3 font-medium">Amount</th>
+                <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">Remarks</th>
+                <th className="px-4 py-3 font-medium">Date</th>
+                <th className="px-4 py-3 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody>
               {transactions.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="px-4 py-8 text-center text-gray-500">No transactions found</td>
+                  <td colSpan="7" className="px-4 py-10 text-center text-muted">No transactions found</td>
                 </tr>
               ) : (
                 transactions.map((tx) => (
-                  <tr key={tx._id} className="border-t">
+                  <tr key={tx._id} className="border-t border-border hover:bg-surface-2/60 transition">
                     <td className="px-4 py-3">
                       <div>
-                        <p className="font-medium">{tx.user?.name}</p>
-                        <p className="text-xs text-gray-400">{tx.user?.email}</p>
+                        <p className="font-medium text-foreground">{tx.user?.name}</p>
+                        <p className="text-xs text-muted">{tx.user?.email}</p>
                       </div>
                     </td>
-                    <td className="px-4 py-3 capitalize">{tx.type.replace('_', ' ')}</td>
-                    <td className="px-4 py-3 font-medium">Rs. {tx.amount}</td>
+                    <td className="px-4 py-3 capitalize text-foreground">{tx.type.replace('_', ' ')}</td>
+                    <td className="px-4 py-3 font-medium text-foreground">Rs. {tx.amount}</td>
                     <td className="px-4 py-3">
-                      <span className={`px-2 py-1 rounded-full text-xs ${
-                        tx.status === 'approved' ? 'bg-green-100 text-green-800' :
-                        tx.status === 'rejected' ? 'bg-red-100 text-red-800' :
-                        'bg-yellow-100 text-yellow-800'
-                      }`}>
-                        {tx.status}
-                      </span>
+                      <span className={`badge ${txBadge[tx.status] || 'badge-neutral'}`}>{tx.status}</span>
                     </td>
-                    <td className="px-4 py-3 text-gray-500 max-w-[200px] truncate">{tx.remarks}</td>
-                    <td className="px-4 py-3 text-gray-400">{new Date(tx.createdAt).toLocaleDateString()}</td>
+                    <td className="px-4 py-3 text-muted max-w-[200px] truncate">{tx.remarks}</td>
+                    <td className="px-4 py-3 text-muted">{new Date(tx.createdAt).toLocaleDateString()}</td>
                     <td className="px-4 py-3">
                       {tx.status === 'pending' && (
                         <div className="flex gap-2">
-                          <button
-                            onClick={() => handleAction(tx._id, 'approve')}
-                            className="bg-green-500 text-white px-3 py-1 rounded text-xs hover:bg-green-600"
-                          >
+                          <button onClick={() => handleAction(tx._id, 'approve')} className="btn btn-primary btn-sm">
                             Approve
                           </button>
-                          <button
-                            onClick={() => handleAction(tx._id, 'reject')}
-                            className="bg-red-500 text-white px-3 py-1 rounded text-xs hover:bg-red-600"
-                          >
+                          <button onClick={() => handleAction(tx._id, 'reject')} className="btn btn-danger btn-sm">
                             Reject
                           </button>
                         </div>

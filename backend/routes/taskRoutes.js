@@ -10,10 +10,10 @@ const {
   submitTask,
   reviewSubmission,
 } = require('../controllers/taskController');
-const { protect, verified } = require('../middleware/auth');
+const { protect, optionalAuth, verified } = require('../middleware/auth');
 const upload = require('../middleware/upload');
 
-router.get('/', getTasks);
+router.get('/', optionalAuth, getTasks);
 router.get('/my-posted', protect, getMyPostedTasks);
 router.get('/my-enrolled', protect, getMyEnrolledTasks);
 router.get('/:id', getTaskById);

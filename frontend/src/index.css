@@ -1,6 +1,176 @@
 @import "tailwindcss";
 
+/* Class-based dark mode: `.dark` on <html> flips the tokens below. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---- Design tokens (light defaults) ------------------------------------ */
+@theme {
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+
+  --radius: 0.75rem;
+
+  /* Surfaces & text */
+  --color-background: oklch(0.98 0.005 160);
+  --color-surface: oklch(1 0 0);
+  --color-surface-2: oklch(0.965 0.008 160);
+  --color-foreground: oklch(0.22 0.02 165);
+  --color-muted: oklch(0.55 0.02 165);
+  --color-border: oklch(0.9 0.01 165);
+
+  /* Brand — emerald */
+  --color-primary: oklch(0.62 0.15 162);
+  --color-primary-hover: oklch(0.55 0.15 162);
+  --color-primary-foreground: oklch(0.99 0.01 160);
+  --color-primary-soft: oklch(0.95 0.04 162);
+  --color-primary-soft-foreground: oklch(0.42 0.12 162);
+
+  /* Status */
+  --color-success: oklch(0.62 0.15 162);
+  --color-success-soft: oklch(0.95 0.04 162);
+  --color-success-foreground: oklch(0.42 0.12 162);
+  --color-warning: oklch(0.75 0.15 75);
+  --color-warning-soft: oklch(0.96 0.05 90);
+  --color-warning-foreground: oklch(0.48 0.11 70);
+  --color-danger: oklch(0.62 0.2 25);
+  --color-danger-soft: oklch(0.95 0.03 25);
+  --color-danger-foreground: oklch(0.5 0.18 25);
+
+  --shadow-soft: 0 1px 2px oklch(0.2 0.02 165 / 0.04), 0 4px 16px oklch(0.2 0.02 165 / 0.06);
+  --shadow-lift: 0 6px 24px oklch(0.2 0.02 165 / 0.1);
+}
+
+/* ---- Dark theme -------------------------------------------------------- */
+.dark {
+  --color-background: oklch(0.19 0.01 165);
+  --color-surface: oklch(0.23 0.012 165);
+  --color-surface-2: oklch(0.27 0.014 165);
+  --color-foreground: oklch(0.96 0.006 165);
+  --color-muted: oklch(0.68 0.015 165);
+  --color-border: oklch(0.32 0.015 165);
+
+  --color-primary: oklch(0.72 0.15 162);
+  --color-primary-hover: oklch(0.78 0.15 162);
+  --color-primary-foreground: oklch(0.18 0.02 165);
+  --color-primary-soft: oklch(0.3 0.05 162);
+  --color-primary-soft-foreground: oklch(0.82 0.12 162);
+
+  --color-success: oklch(0.72 0.15 162);
+  --color-success-soft: oklch(0.3 0.05 162);
+  --color-success-foreground: oklch(0.82 0.12 162);
+  --color-warning: oklch(0.8 0.14 80);
+  --color-warning-soft: oklch(0.32 0.05 80);
+  --color-warning-foreground: oklch(0.85 0.11 85);
+  --color-danger: oklch(0.68 0.19 25);
+  --color-danger-soft: oklch(0.32 0.07 25);
+  --color-danger-foreground: oklch(0.82 0.14 25);
+
+  --shadow-soft: 0 1px 2px oklch(0 0 0 / 0.3), 0 4px 16px oklch(0 0 0 / 0.35);
+  --shadow-lift: 0 6px 24px oklch(0 0 0 / 0.45);
+}
+
+html {
+  color-scheme: light dark;
+}
+
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
+  background: var(--color-background);
+  color: var(--color-foreground);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- Reusable components ----------------------------------------------- */
+@layer components {
+  /* Buttons */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold
+      transition-all duration-150 select-none cursor-pointer
+      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2
+      focus-visible:ring-offset-background active:scale-[0.98]
+      disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .btn-primary {
+    @apply bg-primary text-primary-foreground shadow-soft hover:bg-primary-hover;
+  }
+  .btn-secondary {
+    @apply bg-surface-2 text-foreground border border-border hover:border-primary/50;
+  }
+  .btn-danger {
+    @apply bg-danger text-white hover:opacity-90;
+  }
+  .btn-ghost {
+    @apply text-muted hover:bg-surface-2 hover:text-foreground;
+  }
+  .btn-sm {
+    @apply px-3 py-1.5 text-xs rounded-md;
+  }
+
+  /* Cards */
+  .card {
+    @apply bg-surface border border-border rounded-[var(--radius)] shadow-soft;
+  }
+  .card-hover {
+    @apply transition-all duration-200 hover:shadow-lift hover:-translate-y-0.5;
+  }
+
+  /* Forms */
+  .label {
+    @apply block text-sm font-medium text-foreground mb-1.5;
+  }
+  .input,
+  .select,
+  .textarea {
+    @apply w-full px-4 py-2.5 bg-surface text-foreground border border-border rounded-lg
+      placeholder:text-muted/70 transition
+      focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary;
+  }
+
+  /* Badges */
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+  .badge-brand   { @apply bg-primary-soft text-primary-soft-foreground; }
+  .badge-success { @apply bg-success-soft text-success-foreground; }
+  .badge-warning { @apply bg-warning-soft text-warning-foreground; }
+  .badge-danger  { @apply bg-danger-soft text-danger-foreground; }
+  .badge-neutral { @apply bg-surface-2 text-muted; }
+
+  /* Layout */
+  .page {
+    @apply max-w-7xl mx-auto px-4 py-8;
+  }
+  .page-title {
+    @apply text-2xl sm:text-3xl font-bold text-foreground tracking-tight;
+  }
+  .section-title {
+    @apply text-lg font-semibold text-foreground;
+  }
+
+  /* Alerts */
+  .alert {
+    @apply rounded-lg border p-4 text-sm;
+  }
+  .alert-brand   { @apply bg-primary-soft/60 border-primary/30 text-primary-soft-foreground; }
+  .alert-warning { @apply bg-warning-soft/60 border-warning/30 text-warning-foreground; }
+  .alert-danger  { @apply bg-danger-soft/60 border-danger/30 text-danger-foreground; }
+
+  /* Tabs */
+  .tab {
+    @apply px-4 py-2 text-sm font-medium rounded-lg text-muted transition
+      hover:text-foreground hover:bg-surface-2 cursor-pointer;
+  }
+  .tab-active {
+    @apply bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground;
+  }
+
+  /* Spinner */
+  .spinner {
+    @apply animate-spin rounded-full border-2 border-border border-t-primary;
+  }
+
+  /* Empty state */
+  .empty-state {
+    @apply text-center py-16 text-muted;
+  }
 }
