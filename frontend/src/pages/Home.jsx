@@ -12,7 +12,7 @@ const Home = () => {
         <div className="max-w-7xl mx-auto px-4 text-center">
           <h1 className="text-5xl font-bold mb-4">Welcome to SajiloKaam</h1>
           <p className="text-xl mb-8 text-indigo-100">
-            Nepal's trusted microjob marketplace. Post tasks, earn money, grow together.
+            A microtask crowdsourcing platform. Post tasks, earn money, grow together.
           </p>
           <div className="space-x-4">
             {user ? (
