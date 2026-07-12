@@ -19,12 +19,12 @@ const Home = () => {
         <div className="absolute inset-0 bg-gradient-to-br from-primary to-emerald-700 dark:from-emerald-600 dark:to-emerald-900" />
         <div className="absolute inset-0 opacity-20 [background:radial-gradient(circle_at_20%_20%,white,transparent_40%)]" />
         <div className="relative max-w-7xl mx-auto px-4 py-24 text-center text-white">
-          <span className="badge bg-white/15 text-white mb-6">Micro-tasks · Real rewards</span>
+          <span className="badge bg-white/15 text-white mb-6">Microtasks · Real rewards</span>
           <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight mb-5">
-            Small tasks. <span className="text-emerald-100">Real earnings.</span>
+            Sajilo<span className="text-emerald-100">Kaam</span>
           </h1>
           <p className="text-lg sm:text-xl mb-9 text-emerald-50/90 max-w-2xl mx-auto">
-            A microtask crowdsourcing platform. Post tasks, enroll, submit proof, and get paid — all with wallet-protected escrow.
+            A Microtask Crowdsourcing Platform
           </p>
           <div className="flex flex-wrap gap-3 justify-center">
             {user ? (
