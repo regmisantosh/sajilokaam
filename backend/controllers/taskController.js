@@ -47,6 +47,17 @@ const refundUnusedEscrow = async (task, reason) => {
       remarks: `Refund for ${reason} task: ${task.title}`,
     });
   }
+
+  // Auto-cancel dead enrollments: anyone who enrolled but never submitted loses their
+  // (now-refunded) spot. Users who submitted stay so the task keeps its history.
+  const submitters = await Submission.find({ task: task._id }).distinct('user');
+  const submitterSet = new Set(submitters.map((u) => u.toString()));
+  const kept = task.enrolledUsers.filter((u) => submitterSet.has(u.toString()));
+  if (kept.length !== task.enrolledUsers.length) {
+    task.enrolledUsers = kept;
+    await task.save();
+  }
+
   // ponytail: pending submissions are left untouched (held) — poster resolves them
   // via reviewSubmission. Money stays locked until they do; there is no auto-timeout.
 };
@@ -311,6 +322,46 @@ const closeTask = async (req, res) => {
   }
 };
 
+// POST /api/tasks/:id/cancel-enrollment — an enrolled worker withdraws before
+// submitting. Only allowed while they have no submission: once work is submitted it
+// can't be withdrawn. No escrow moves — enrolling never took money, and the freed
+// slot's escrow returns to the poster at expiry (or is consumed if someone else takes it).
+const cancelEnrollment = async (req, res) => {
+  try {
+    // Settle first so you can't withdraw from a task that just expired
+    await settleExpiredTask(req.params.id);
+
+    const task = await Task.findById(req.params.id);
+    if (!task) {
+      return res.status(404).json({ message: 'Task not found' });
+    }
+
+    if (!task.enrolledUsers.some((u) => u.toString() === req.user._id.toString())) {
+      return res.status(400).json({ message: 'You are not enrolled in this task' });
+    }
+
+    if (task.status !== 'open' && task.status !== 'closed') {
+      return res.status(400).json({ message: 'Task is no longer active' });
+    }
+
+    const submission = await Submission.findOne({ task: task._id, user: req.user._id });
+    if (submission) {
+      return res.status(400).json({ message: 'You have already submitted; enrollment can no longer be cancelled' });
+    }
+
+    task.enrolledUsers = task.enrolledUsers.filter((u) => u.toString() !== req.user._id.toString());
+    // A spot opened up — reopen a previously-full task for new enrollments.
+    if (task.status === 'closed') {
+      task.status = 'open';
+    }
+    await task.save();
+
+    res.json({ message: 'Enrollment cancelled' });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 // POST /api/tasks/:id/submit
 const submitTask = async (req, res) => {
   try {
@@ -332,6 +383,10 @@ const submitTask = async (req, res) => {
 
     if (!task.enrolledUsers.includes(req.user._id)) {
       return res.status(400).json({ message: 'You are not enrolled in this task' });
+    }
+
+    if (!req.body.proofText || !req.body.proofText.trim()) {
+      return res.status(400).json({ message: 'Please describe your work before submitting' });
     }
 
     const existingSubmission = await Submission.findOne({
@@ -448,6 +503,7 @@ module.exports = {
   getMyEnrolledTasks,
   getTaskById,
   enrollInTask,
+  cancelEnrollment,
   submitTask,
   reviewSubmission,
   closeTask,
