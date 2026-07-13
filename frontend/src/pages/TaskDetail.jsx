@@ -194,7 +194,7 @@ const TaskDetail = () => {
         )}
 
         {canCancelEnrollment && (
-          <button onClick={handleCancelEnrollment} className="btn btn-secondary mt-3">
+          <button onClick={handleCancelEnrollment} className="btn btn-danger mt-3">
             Cancel Enrollment
           </button>
         )}

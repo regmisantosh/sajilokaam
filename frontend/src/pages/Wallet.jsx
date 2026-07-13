@@ -1,18 +1,22 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
 import { FaArrowDown, FaArrowUp } from 'react-icons/fa';
+import { useAuth } from '../context/AuthContext';
 
 const txBadge = { approved: 'badge-success', rejected: 'badge-danger', pending: 'badge-warning' };
 
 const Wallet = () => {
+  const { user } = useAuth();
   const [balance, setBalance] = useState(0);
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showDeposit, setShowDeposit] = useState(false);
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [amount, setAmount] = useState('');
-  const [remarks, setRemarks] = useState('');
+  const [paymentMode, setPaymentMode] = useState('eSewa');
+  const [proofFile, setProofFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -33,13 +37,23 @@ const Wallet = () => {
 
   const handleDeposit = async (e) => {
     e.preventDefault();
+    if (!proofFile) {
+      return toast.error('Please upload your payment proof');
+    }
     setSubmitting(true);
     try {
-      await api.post('/wallet/deposit', { amount: Number(amount), remarks });
+      const formData = new FormData();
+      formData.append('amount', Number(amount));
+      formData.append('paymentMode', paymentMode);
+      formData.append('proof', proofFile);
+      await api.post('/wallet/deposit', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
       toast.success('Deposit request submitted!');
       setShowDeposit(false);
       setAmount('');
-      setRemarks('');
+      setPaymentMode('eSewa');
+      setProofFile(null);
       fetchWallet();
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed');
@@ -52,11 +66,11 @@ const Wallet = () => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await api.post('/wallet/withdraw', { amount: Number(amount), remarks });
+      await api.post('/wallet/withdraw', { amount: Number(amount), remarks: `Payment via ${paymentMode}` });
       toast.success('Withdrawal request submitted!');
       setShowWithdraw(false);
       setAmount('');
-      setRemarks('');
+      setPaymentMode('eSewa');
       fetchWallet();
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed');
@@ -84,7 +98,9 @@ const Wallet = () => {
         <div className="flex flex-wrap gap-3 mt-6">
           <button
             onClick={() => { setShowDeposit(true); setShowWithdraw(false); }}
-            className="btn bg-white text-primary hover:bg-emerald-50"
+            disabled={!user?.isVerified}
+            title={!user?.isVerified ? 'Verify your account to deposit' : ''}
+            className="btn bg-white text-primary hover:bg-emerald-50 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <FaArrowDown /> Deposit
           </button>
@@ -95,6 +111,11 @@ const Wallet = () => {
             <FaArrowUp /> Withdraw
           </button>
         </div>
+        {!user?.isVerified && (
+          <p className="text-sm opacity-90 mt-4">
+            <Link to="/verify" className="underline font-medium">Verify your account</Link> to deposit funds.
+          </p>
+        )}
       </div>
 
       {/* Deposit Form */}
@@ -104,11 +125,30 @@ const Wallet = () => {
           <form onSubmit={handleDeposit} className="space-y-4">
             <div>
               <label className="label">Amount (Rs.)</label>
-              <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} className="input" min="1" required />
+              <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} onWheel={(e) => e.target.blur()} className="input" min="100" required />
+              <p className="text-xs text-muted mt-1">Minimum deposit: Rs. 100</p>
             </div>
             <div>
-              <label className="label">Remarks (optional)</label>
-              <input type="text" value={remarks} onChange={(e) => setRemarks(e.target.value)} className="input" placeholder="Payment reference, etc." />
+              <label className="label">Payment Mode</label>
+              <select value={paymentMode} onChange={(e) => setPaymentMode(e.target.value)} className="input" required>
+                <option value="eSewa">eSewa</option>
+                <option value="Khalti">Khalti</option>
+              </select>
+            </div>
+            <div>
+              <label className="label">Payment Proof</label>
+              <input
+                type="file"
+                accept="image/*,.pdf"
+                onChange={(e) => setProofFile(e.target.files[0] || null)}
+                className="w-full text-sm text-muted file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-primary-soft file:text-primary-soft-foreground file:font-medium hover:file:opacity-80 file:cursor-pointer"
+                required
+              />
+              <p className="text-xs text-muted mt-1">Accepted: JPG, PNG, PDF (max 5MB)</p>
+            </div>
+            <div className="alert alert-warning">
+              ⚠️ Only transfers from the {paymentMode} account linked to your registered phone number will be
+              accepted. Third-party and bank transfers will <span className="font-semibold">not</span> be refunded!
             </div>
             <div className="flex gap-3">
               <button type="submit" disabled={submitting} className="btn btn-primary">
@@ -129,12 +169,20 @@ const Wallet = () => {
           <form onSubmit={handleWithdraw} className="space-y-4">
             <div>
               <label className="label">Amount (Rs.)</label>
-              <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} className="input" min="1" max={balance} required />
+              <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} onWheel={(e) => e.target.blur()} className="input" min="20" max={balance} required />
+              <p className="text-xs text-muted mt-1">Minimum withdrawal: Rs. 20</p>
             </div>
             <div>
-              <label className="label">Remarks (optional)</label>
-              <input type="text" value={remarks} onChange={(e) => setRemarks(e.target.value)} className="input" placeholder="Bank account, etc." />
+              <label className="label">Payment Mode</label>
+              <select value={paymentMode} onChange={(e) => setPaymentMode(e.target.value)} className="input" required>
+                <option value="eSewa">eSewa</option>
+                <option value="Khalti">Khalti</option>
+              </select>
             </div>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Please make sure your registered phone number and legal name match the details on your
+              {' '}{paymentMode} account. Withdrawals are processed only when both match exactly; otherwise the request will be rejected.
+            </p>
             <div className="flex gap-3">
               <button type="submit" disabled={submitting} className="btn btn-danger">
                 {submitting ? 'Submitting...' : 'Submit Request'}

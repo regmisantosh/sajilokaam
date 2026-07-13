@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
@@ -52,12 +52,13 @@ const PostTask = () => {
       <h1 className="page-title mb-1">Post a New Task</h1>
       <p className="text-muted mb-6">Fund it from your wallet — escrow releases as work is approved.</p>
 
-      {!user?.isVerified && (
+      {!user?.isVerified ? (
         <div className="alert alert-warning mb-6">
-          You must verify your account before posting tasks.
+          You must{' '}
+          <Link to="/verify" className="underline font-medium">verify your account</Link>{' '}
+          before posting tasks.
         </div>
-      )}
-
+      ) : (
       <form onSubmit={handleSubmit} className="card p-8 space-y-5">
         <div>
           <label className="label">Task Title</label>
@@ -124,6 +125,7 @@ const PostTask = () => {
           {loading ? 'Posting...' : 'Post Task'}
         </button>
       </form>
+      )}
     </div>
   );
 };
