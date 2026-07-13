@@ -26,6 +26,10 @@ const transactionSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    proofImage: {
+      type: String,
+      default: null,
+    },
   },
   {
     timestamps: true,

@@ -19,10 +19,18 @@ const getWallet = async (req, res) => {
 // POST /api/wallet/deposit
 const requestDeposit = async (req, res) => {
   try {
-    const { amount, remarks } = req.body;
+    const { amount, paymentMode } = req.body;
 
-    if (!amount || amount < 1) {
-      return res.status(400).json({ message: 'Amount must be at least Rs. 1' });
+    if (!amount || amount < 100) {
+      return res.status(400).json({ message: 'Minimum deposit is Rs. 100' });
+    }
+
+    if (!paymentMode || !['eSewa', 'Khalti'].includes(paymentMode)) {
+      return res.status(400).json({ message: 'Please select a valid payment mode' });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({ message: 'Please upload your payment proof' });
     }
 
     const transaction = await Transaction.create({
@@ -30,7 +38,8 @@ const requestDeposit = async (req, res) => {
       type: 'deposit',
       amount,
       status: 'pending',
-      remarks: remarks || 'Deposit request',
+      remarks: `Deposit via ${paymentMode}`,
+      proofImage: req.file.path, // Cloudinary public URL
     });
 
     res.status(201).json({
@@ -47,8 +56,8 @@ const requestWithdrawal = async (req, res) => {
   try {
     const { amount, remarks } = req.body;
 
-    if (!amount || amount < 1) {
-      return res.status(400).json({ message: 'Amount must be at least Rs. 1' });
+    if (!amount || amount < 20) {
+      return res.status(400).json({ message: 'Minimum withdrawal is Rs. 20' });
     }
 
     const user = await User.findById(req.user._id);

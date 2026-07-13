@@ -62,6 +62,7 @@ const ManageTransactions = () => {
                 <th className="px-4 py-3 font-medium">Amount</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">Remarks</th>
+                <th className="px-4 py-3 font-medium">Proof</th>
                 <th className="px-4 py-3 font-medium">Date</th>
                 <th className="px-4 py-3 font-medium">Actions</th>
               </tr>
@@ -69,7 +70,7 @@ const ManageTransactions = () => {
             <tbody>
               {transactions.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="px-4 py-10 text-center text-muted">No transactions found</td>
+                  <td colSpan="8" className="px-4 py-10 text-center text-muted">No transactions found</td>
                 </tr>
               ) : (
                 transactions.map((tx) => (
@@ -86,6 +87,15 @@ const ManageTransactions = () => {
                       <span className={`badge ${txBadge[tx.status] || 'badge-neutral'}`}>{tx.status}</span>
                     </td>
                     <td className="px-4 py-3 text-muted max-w-[200px] truncate">{tx.remarks}</td>
+                    <td className="px-4 py-3">
+                      {tx.proofImage ? (
+                        <a href={tx.proofImage} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                          View
+                        </a>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-muted">{new Date(tx.createdAt).toLocaleDateString()}</td>
                     <td className="px-4 py-3">
                       {tx.status === 'pending' && (
