@@ -5,6 +5,7 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import PrivateRoute from './components/PrivateRoute';
 import AdminRoute from './components/AdminRoute';
+import LockedForGuests from './components/LockedForGuests';
 
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -34,8 +35,8 @@ function App() {
               <Route path="/" element={<Home />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
-              <Route path="/tasks" element={<TaskList />} />
-              <Route path="/tasks/:id" element={<TaskDetail />} />
+              <Route path="/tasks" element={<LockedForGuests><TaskList /></LockedForGuests>} />
+              <Route path="/tasks/:id" element={<LockedForGuests><TaskDetail /></LockedForGuests>} />
 
               {/* Protected Routes */}
               <Route path="/dashboard" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
