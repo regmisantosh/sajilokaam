@@ -11,6 +11,8 @@ const TYPES = [
   ['task_payment', 'Task Payment'],
 ];
 
+const txBadge = { approved: 'badge-success', rejected: 'badge-danger', pending: 'badge-warning' };
+
 const UserDetail = () => {
   const { id } = useParams();
   const [data, setData] = useState(null);
@@ -42,37 +44,35 @@ const UserDetail = () => {
   const pages = data?.pages || 1;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <Link to="/admin/users" className="text-sm text-indigo-600 hover:underline">&larr; Back to users</Link>
+    <div className="page">
+      <Link to="/admin/users" className="text-sm text-primary hover:underline">&larr; Back to users</Link>
 
       {user && (
-        <div className="bg-white rounded-lg shadow p-6 my-4">
+        <div className="card p-6 my-4">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div>
-              <h1 className="text-2xl font-bold text-gray-800">{user.name}</h1>
-              <p className="text-gray-500">{user.email}</p>
+              <h1 className="text-2xl font-bold text-foreground">{user.name}</h1>
+              <p className="text-muted">{user.email}</p>
             </div>
             <div className="text-right">
-              <p className="text-sm text-gray-500 capitalize">Role: {user.role}</p>
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted capitalize">Role: {user.role}</p>
+              <p className="text-sm text-muted">
                 {user.isVerified ? 'Verified' : user.verificationStatus}
               </p>
-              <p className="text-lg font-semibold">Rs. {user.walletBalance}</p>
+              <p className="text-lg font-semibold text-foreground">Rs. {user.walletBalance}</p>
             </div>
           </div>
         </div>
       )}
 
-      <h2 className="text-xl font-bold text-gray-800 mb-4">Transactions</h2>
+      <h2 className="text-xl font-bold text-foreground mb-4">Transactions</h2>
 
-      <div className="flex flex-wrap gap-3 mb-4 items-center">
+      <div className="flex flex-wrap gap-2 mb-4 items-center">
         {TYPES.map(([value, label]) => (
           <button
             key={value}
             onClick={() => { setType(value); setPage(1); }}
-            className={`px-4 py-2 rounded-md text-sm font-medium transition ${
-              type === value ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-            }`}
+            className={`tab ${type === value ? 'tab-active' : ''}`}
           >
             {label}
           </button>
@@ -82,48 +82,42 @@ const UserDetail = () => {
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }}
           placeholder="Search remarks..."
-          className="ml-auto border border-gray-300 rounded-md px-3 py-2 text-sm"
+          className="input ml-auto md:w-56"
         />
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+        <div className="flex justify-center py-16">
+          <div className="spinner h-12 w-12" />
         </div>
       ) : (
         <>
-          <div className="bg-white rounded-lg shadow overflow-x-auto">
+          <div className="card overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-gray-50">
-                <tr className="text-left text-gray-500">
-                  <th className="px-4 py-3">Type</th>
-                  <th className="px-4 py-3">Amount</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Remarks</th>
-                  <th className="px-4 py-3">Date</th>
+              <thead className="bg-surface-2">
+                <tr className="text-left text-muted">
+                  <th className="px-4 py-3 font-medium">Type</th>
+                  <th className="px-4 py-3 font-medium">Amount</th>
+                  <th className="px-4 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3 font-medium">Remarks</th>
+                  <th className="px-4 py-3 font-medium">Date</th>
                 </tr>
               </thead>
               <tbody>
                 {transactions.length === 0 ? (
                   <tr>
-                    <td colSpan="5" className="px-4 py-8 text-center text-gray-500">No transactions found</td>
+                    <td colSpan="5" className="px-4 py-10 text-center text-muted">No transactions found</td>
                   </tr>
                 ) : (
                   transactions.map((tx) => (
-                    <tr key={tx._id} className="border-t">
-                      <td className="px-4 py-3 capitalize">{tx.type.replace('_', ' ')}</td>
-                      <td className="px-4 py-3 font-medium">Rs. {tx.amount}</td>
+                    <tr key={tx._id} className="border-t border-border hover:bg-surface-2/60 transition">
+                      <td className="px-4 py-3 capitalize text-foreground">{tx.type.replace('_', ' ')}</td>
+                      <td className="px-4 py-3 font-medium text-foreground">Rs. {tx.amount}</td>
                       <td className="px-4 py-3">
-                        <span className={`px-2 py-1 rounded-full text-xs ${
-                          tx.status === 'approved' ? 'bg-green-100 text-green-800' :
-                          tx.status === 'rejected' ? 'bg-red-100 text-red-800' :
-                          'bg-yellow-100 text-yellow-800'
-                        }`}>
-                          {tx.status}
-                        </span>
+                        <span className={`badge ${txBadge[tx.status] || 'badge-neutral'}`}>{tx.status}</span>
                       </td>
-                      <td className="px-4 py-3 text-gray-500 max-w-[280px] truncate">{tx.remarks}</td>
-                      <td className="px-4 py-3 text-gray-400">{new Date(tx.createdAt).toLocaleDateString()}</td>
+                      <td className="px-4 py-3 text-muted max-w-[280px] truncate">{tx.remarks}</td>
+                      <td className="px-4 py-3 text-muted">{new Date(tx.createdAt).toLocaleDateString()}</td>
                     </tr>
                   ))
                 )}
@@ -135,15 +129,15 @@ const UserDetail = () => {
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page <= 1}
-              className="px-4 py-2 rounded-md text-sm bg-gray-200 text-gray-700 hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="btn btn-secondary btn-sm"
             >
               Previous
             </button>
-            <span className="text-sm text-gray-500">Page {page} of {pages}</span>
+            <span className="text-sm text-muted">Page {page} of {pages}</span>
             <button
               onClick={() => setPage((p) => Math.min(pages, p + 1))}
               disabled={page >= pages}
-              className="px-4 py-2 rounded-md text-sm bg-gray-200 text-gray-700 hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="btn btn-secondary btn-sm"
             >
               Next
             </button>

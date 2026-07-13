@@ -82,6 +82,14 @@ const updateProfile = async (req, res) => {
     user.phone = req.body.phone || user.phone;
 
     if (req.body.password) {
+      // Changing the password requires the current one.
+      if (!req.body.currentPassword) {
+        return res.status(400).json({ message: 'Current password is required' });
+      }
+      const match = await user.matchPassword(req.body.currentPassword);
+      if (!match) {
+        return res.status(400).json({ message: 'Current password is incorrect' });
+      }
       user.password = req.body.password;
     }
 

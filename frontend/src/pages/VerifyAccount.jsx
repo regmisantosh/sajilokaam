@@ -34,9 +34,9 @@ const VerifyAccount = () => {
   if (user?.isVerified) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-8">
-        <div className="bg-green-50 border border-green-200 rounded-lg p-8 text-center">
-          <h2 className="text-2xl font-bold text-green-700 mb-2">Account Verified</h2>
-          <p className="text-green-600">Your account has been verified. You can post tasks.</p>
+        <div className="alert alert-brand p-8 text-center">
+          <h2 className="text-2xl font-bold mb-2">Account Verified</h2>
+          <p>Your account has been verified. You can post tasks.</p>
         </div>
       </div>
     );
@@ -45,9 +45,9 @@ const VerifyAccount = () => {
   if (user?.verificationStatus === 'pending') {
     return (
       <div className="max-w-2xl mx-auto px-4 py-8">
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-8 text-center">
-          <h2 className="text-2xl font-bold text-yellow-700 mb-2">Verification Pending</h2>
-          <p className="text-yellow-600">Your verification document is under review. Please wait for admin approval.</p>
+        <div className="alert alert-warning p-8 text-center">
+          <h2 className="text-2xl font-bold mb-2">Verification Pending</h2>
+          <p>Your verification document is under review. Please wait for admin approval.</p>
         </div>
       </div>
     );
@@ -55,38 +55,34 @@ const VerifyAccount = () => {
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-8">
-      <h1 className="text-3xl font-bold text-gray-800 mb-6">Verify Your Account</h1>
+      <h1 className="page-title mb-6">Verify Your Account</h1>
 
       {user?.verificationStatus === 'rejected' && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
-          <p className="text-red-700">Your previous verification was rejected. Please submit a new document.</p>
+        <div className="alert alert-danger mb-6">
+          Your previous verification was rejected. Please submit a new document.
         </div>
       )}
 
-      <div className="bg-white rounded-lg shadow-md p-8">
-        <p className="text-gray-600 mb-6">
+      <div className="card p-8">
+        <p className="text-muted mb-6">
           Upload a government-issued ID (citizenship, passport, or driving license) to verify your account.
           Verified accounts can post tasks on the platform.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Upload Document</label>
+            <label className="label">Upload Document</label>
             <input
               type="file"
               onChange={(e) => setFile(e.target.files[0])}
-              className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+              className="w-full text-sm text-muted file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-primary-soft file:text-primary-soft-foreground file:font-medium hover:file:opacity-80 file:cursor-pointer"
               accept="image/*,.pdf"
               required
             />
-            <p className="text-xs text-gray-400 mt-1">Accepted: JPG, PNG, PDF (max 5MB)</p>
+            <p className="text-xs text-muted mt-1">Accepted: JPG, PNG, PDF (max 5MB)</p>
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-indigo-600 text-white py-2 rounded-md hover:bg-indigo-700 transition disabled:opacity-50"
-          >
+          <button type="submit" disabled={loading} className="btn btn-primary w-full">
             {loading ? 'Uploading...' : 'Submit for Verification'}
           </button>
         </form>

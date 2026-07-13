@@ -16,14 +16,25 @@ const settleExpiredTask = async (taskId) => {
     { new: true }
   );
   if (!task) return null;
+  await refundUnusedEscrow(task, 'expired');
+  return task;
+};
 
-  // Escrow already consumed: approved -> paid to worker, rejected -> refunded on review.
-  const [approvedCount, rejectedCount] = await Promise.all([
+// Refund the still-locked escrow (slots nobody submitted work for) back to the poster
+// and log it. Shared by expiry and manual close — `task` must already be atomically
+// moved out of open/closed so this runs at most once per task.
+// Escrow already consumed: approved -> paid to worker, rejected -> refunded on review.
+// Pending submissions are HELD: their escrow stays locked so the poster can still
+// approve (pay worker) or reject (refund poster) them afterwards — so exclude them.
+const refundUnusedEscrow = async (task, reason) => {
+  const [approvedCount, rejectedCount, pendingCount] = await Promise.all([
     Submission.countDocuments({ task: task._id, status: 'approved' }),
     Submission.countDocuments({ task: task._id, status: 'rejected' }),
+    Submission.countDocuments({ task: task._id, status: 'pending' }),
   ]);
 
-  const remainingSlots = task.maxWorkers - approvedCount - rejectedCount;
+  // Refund only the slots nobody submitted work for (not enrolled / enrolled-but-not-submitted).
+  const remainingSlots = task.maxWorkers - approvedCount - rejectedCount - pendingCount;
   const refundAmount = remainingSlots > 0 ? remainingSlots * task.reward : 0;
 
   if (refundAmount > 0) {
@@ -33,18 +44,11 @@ const settleExpiredTask = async (taskId) => {
       type: 'deposit',
       amount: refundAmount,
       status: 'approved',
-      remarks: `Refund for expired task: ${task.title}`,
+      remarks: `Refund for ${reason} task: ${task.title}`,
     });
   }
-
-  // Any still-pending submissions can no longer be reviewed; their escrow was part
-  // of the refund above, so mark them rejected without any further wallet change.
-  await Submission.updateMany(
-    { task: task._id, status: 'pending' },
-    { status: 'rejected', reviewNote: 'Task expired before this submission was reviewed.' }
-  );
-
-  return task;
+  // ponytail: pending submissions are left untouched (held) — poster resolves them
+  // via reviewSubmission. Money stays locked until they do; there is no auto-timeout.
 };
 
 // Sweep all past-deadline tasks and settle them. Called on an interval from the
@@ -126,7 +130,35 @@ const getTasks = async (req, res) => {
 
     const tasks = await Task.find(filter)
       .populate('postedBy', 'name')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
+
+    // Personalize each task with the viewer's relationship to it (when logged in).
+    if (req.user) {
+      const uid = req.user._id.toString();
+      const subs = await Submission.find({
+        task: { $in: tasks.map((t) => t._id) },
+        user: req.user._id,
+      }).lean();
+      const subStatus = {};
+      subs.forEach((s) => { subStatus[s.task.toString()] = s.status; });
+
+      tasks.forEach((task) => {
+        if (task.postedBy?._id?.toString() === uid) {
+          task.viewerStatus = 'mine';
+        } else if (subStatus[task._id.toString()] === 'approved') {
+          task.viewerStatus = 'completed';
+        } else if (subStatus[task._id.toString()] === 'rejected') {
+          task.viewerStatus = 'rejected';
+        } else if (subStatus[task._id.toString()] === 'pending') {
+          task.viewerStatus = 'submitted';
+        } else if (task.enrolledUsers?.some((u) => u.toString() === uid)) {
+          task.viewerStatus = 'enrolled';
+        } else {
+          task.viewerStatus = 'not_enrolled';
+        }
+      });
+    }
 
     res.json(tasks);
   } catch (error) {
@@ -247,6 +279,38 @@ const enrollInTask = async (req, res) => {
   }
 };
 
+// POST /api/tasks/:id/close — poster or admin ends a task early.
+// Same escrow settlement as expiry: refund the unused (never-submitted) slots,
+// block further enrollment/submission, hold pending submissions for review.
+const closeTask = async (req, res) => {
+  try {
+    const task = await Task.findById(req.params.id);
+    if (!task) {
+      return res.status(404).json({ message: 'Task not found' });
+    }
+
+    const isOwner = task.postedBy.toString() === req.user._id.toString();
+    if (!isOwner && req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Only the poster or an admin can close this task' });
+    }
+
+    // Atomic claim: an active task can be closed only once, even under concurrency.
+    const closed = await Task.findOneAndUpdate(
+      { _id: task._id, status: { $in: ['open', 'closed'] } },
+      { status: 'cancelled' },
+      { new: true }
+    );
+    if (!closed) {
+      return res.status(400).json({ message: 'Task is already completed, expired, or closed' });
+    }
+
+    await refundUnusedEscrow(closed, 'closed');
+    res.json({ message: 'Task closed. Unused escrow refunded to your wallet.' });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 // POST /api/tasks/:id/submit
 const submitTask = async (req, res) => {
   try {
@@ -256,6 +320,10 @@ const submitTask = async (req, res) => {
     const task = await Task.findById(req.params.id);
     if (!task) {
       return res.status(404).json({ message: 'Task not found' });
+    }
+
+    if (task.status === 'cancelled') {
+      return res.status(400).json({ message: 'Task has been closed. Submissions are no longer accepted.' });
     }
 
     if (task.status === 'expired' || new Date(task.deadline) < new Date()) {
@@ -308,11 +376,9 @@ const reviewSubmission = async (req, res) => {
       return res.status(404).json({ message: 'Task not found' });
     }
 
-    if (task.status === 'expired') {
-      return res.status(400).json({
-        message: 'Task has expired and its remaining escrow was refunded. Submissions can no longer be reviewed.',
-      });
-    }
+    // Expired tasks refund only the unsubmitted slots; submissions that were made
+    // before expiry are held and can still be reviewed here (approve pays the worker,
+    // reject refunds the poster). Only pending ones remain (enforced below).
 
     // Only the task poster can review submissions
     if (task.postedBy.toString() !== req.user._id.toString()) {
@@ -384,5 +450,6 @@ module.exports = {
   enrollInTask,
   submitTask,
   reviewSubmission,
+  closeTask,
   sweepExpiredTasks,
 };

@@ -6,12 +6,12 @@ const {
   verifyUser,
   changeUserRole,
   getAllTasks,
-  deleteTask,
   getTransactions,
   handleTransaction,
   handleSubmission,
   getStats,
 } = require('../controllers/adminController');
+const { closeTask } = require('../controllers/taskController');
 const { protect } = require('../middleware/auth');
 const admin = require('../middleware/admin');
 
@@ -23,7 +23,7 @@ router.get('/users/:id', getUserDetail);
 router.put('/users/:id/verify', verifyUser);
 router.put('/users/:id/role', changeUserRole);
 router.get('/tasks', getAllTasks);
-router.delete('/tasks/:id', deleteTask);
+router.post('/tasks/:id/close', closeTask);
 router.get('/transactions', getTransactions);
 router.put('/transactions/:id', handleTransaction);
 router.put('/submissions/:id', handleSubmission);

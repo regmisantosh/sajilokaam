@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
 
+const subBadge = { approved: 'badge-success', rejected: 'badge-danger', pending: 'badge-warning' };
+
 const ManageTasks = () => {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -23,155 +25,143 @@ const ManageTasks = () => {
     }
   };
 
-  const handleDelete = async (taskId) => {
-    if (!window.confirm('Are you sure you want to delete this task?')) return;
+  const handleClose = async (taskId) => {
+    if (!window.confirm('Close this task? Unused escrow is refunded to the poster and no new workers can enroll.')) return;
     try {
-      await api.delete(`/admin/tasks/${taskId}`);
-      toast.success('Task deleted');
+      await api.post(`/admin/tasks/${taskId}/close`);
+      toast.success('Task closed');
       fetchTasks();
     } catch (error) {
-      toast.error('Failed to delete task');
+      toast.error(error.response?.data?.message || 'Failed to close task');
     }
   };
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+      <div className="flex justify-center items-center min-h-[60vh]">
+        <div className="spinner h-12 w-12" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <h1 className="text-3xl font-bold text-gray-800 mb-6">Manage Tasks</h1>
+    <div className="page">
+      <h1 className="page-title mb-6">Manage Tasks</h1>
 
-      <div className="bg-white rounded-lg shadow overflow-x-auto">
+      <div className="card overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-gray-50">
-            <tr className="text-left text-gray-500">
-              <th className="px-4 py-3">Title</th>
-              <th className="px-4 py-3">Posted By</th>
-              <th className="px-4 py-3">Category</th>
-              <th className="px-4 py-3">Reward</th>
-              <th className="px-4 py-3">Workers</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Actions</th>
+          <thead className="bg-surface-2">
+            <tr className="text-left text-muted">
+              <th className="px-4 py-3 font-medium">Title</th>
+              <th className="px-4 py-3 font-medium">Posted By</th>
+              <th className="px-4 py-3 font-medium">Category</th>
+              <th className="px-4 py-3 font-medium">Reward</th>
+              <th className="px-4 py-3 font-medium">Workers</th>
+              <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-medium">Actions</th>
             </tr>
           </thead>
           <tbody>
             {tasks.map((task) => (
               <Fragment key={task._id}>
-                <tr className="border-t">
+                <tr className="border-t border-border hover:bg-surface-2/60 transition">
                   <td className="px-4 py-3 font-medium">
                     <button
                       onClick={() => setExpandedId(expandedId === task._id ? null : task._id)}
-                      className="text-left hover:text-indigo-600"
+                      className="text-left text-foreground hover:text-primary"
                     >
                       {expandedId === task._id ? '▾' : '▸'} {task.title}
                     </button>
                   </td>
                   <td className="px-4 py-3">
                     {task.postedBy ? (
-                      <Link to={`/admin/users/${task.postedBy._id}`} className="text-indigo-600 hover:underline">
+                      <Link to={`/admin/users/${task.postedBy._id}`} className="text-primary hover:underline">
                         {task.postedBy.name}
                       </Link>
                     ) : '—'}
                   </td>
-                  <td className="px-4 py-3 capitalize">{task.category}</td>
-                  <td className="px-4 py-3 text-green-600">Rs. {task.reward}</td>
-                  <td className="px-4 py-3">{task.enrolledUsers?.length} / {task.maxWorkers}</td>
+                  <td className="px-4 py-3 capitalize text-foreground">{task.category}</td>
+                  <td className="px-4 py-3 text-primary font-medium">Rs. {task.reward}</td>
+                  <td className="px-4 py-3 text-foreground">{task.enrolledUsers?.length} / {task.maxWorkers}</td>
                   <td className="px-4 py-3">
-                    <span className={`px-2 py-1 rounded-full text-xs ${
-                      task.status === 'open' ? 'bg-green-100 text-green-800' :
-                      task.status === 'closed' ? 'bg-yellow-100 text-yellow-800' :
-                      'bg-gray-100 text-gray-800'
+                    <span className={`badge ${
+                      task.status === 'open' ? 'badge-success' :
+                      task.status === 'closed' ? 'badge-warning' : 'badge-neutral'
                     }`}>
                       {task.status}
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <button
-                      onClick={() => handleDelete(task._id)}
-                      className="bg-red-500 text-white px-3 py-1 rounded text-xs hover:bg-red-600"
-                    >
-                      Delete
-                    </button>
+                    {['open', 'closed'].includes(task.status) ? (
+                      <button onClick={() => handleClose(task._id)} className="btn btn-danger btn-sm">
+                        Close
+                      </button>
+                    ) : (
+                      <span className="text-muted">—</span>
+                    )}
                   </td>
                 </tr>
                 {expandedId === task._id && (
-                  <tr className="bg-gray-50 border-t">
+                  <tr className="bg-surface-2 border-t border-border">
                     <td colSpan="7" className="px-4 py-4">
-                      <p className="text-sm text-gray-700 whitespace-pre-wrap mb-3">
+                      <p className="text-sm text-foreground whitespace-pre-wrap mb-3">
                         <span className="font-medium">Description: </span>
                         {task.description}
                       </p>
-                      <div className="text-sm text-gray-700">
+                      <div className="text-sm text-foreground">
                         <span className="font-medium">Enrolled ({task.enrolledUsers?.length || 0}): </span>
                         {task.enrolledUsers?.length ? (
                           <span className="inline-flex flex-wrap gap-2">
                             {task.enrolledUsers.map((u) => (
-                              <Link
-                                key={u._id}
-                                to={`/admin/users/${u._id}`}
-                                className="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full hover:bg-indigo-200"
-                              >
+                              <Link key={u._id} to={`/admin/users/${u._id}`} className="badge badge-brand hover:opacity-80">
                                 {u.name}
                               </Link>
                             ))}
                           </span>
                         ) : (
-                          <span className="text-gray-400">No one enrolled yet</span>
+                          <span className="text-muted">No one enrolled yet</span>
                         )}
                       </div>
 
                       {/* Stage summary */}
-                      <div className="flex flex-wrap gap-2 mt-3 text-xs">
-                        <span className="bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full">
-                          Enrolled: {task.enrolledUsers?.length || 0}
-                        </span>
-                        <span className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
+                      <div className="flex flex-wrap gap-2 mt-3">
+                        <span className="badge badge-neutral">Enrolled: {task.enrolledUsers?.length || 0}</span>
+                        <span className="badge badge-neutral">
                           Not submitted: {Math.max(0, (task.enrolledUsers?.length || 0) - (task.submissions?.length || 0))}
                         </span>
-                        <span className="bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded-full">
+                        <span className="badge badge-warning">
                           Pending: {task.submissions?.filter((s) => s.status === 'pending').length || 0}
                         </span>
-                        <span className="bg-green-100 text-green-800 px-2 py-0.5 rounded-full">
+                        <span className="badge badge-success">
                           Approved: {task.submissions?.filter((s) => s.status === 'approved').length || 0}
                         </span>
-                        <span className="bg-red-100 text-red-800 px-2 py-0.5 rounded-full">
+                        <span className="badge badge-danger">
                           Rejected: {task.submissions?.filter((s) => s.status === 'rejected').length || 0}
                         </span>
                       </div>
 
                       {/* Submissions */}
                       <div className="mt-3">
-                        <p className="font-medium text-sm text-gray-700 mb-2">
+                        <p className="font-medium text-sm text-foreground mb-2">
                           Submissions ({task.submissions?.length || 0})
                         </p>
                         {task.submissions?.length ? (
                           <div className="space-y-2">
                             {task.submissions.map((s) => (
-                              <div key={s._id} className="bg-white border border-gray-200 rounded p-3 text-sm">
+                              <div key={s._id} className="bg-surface border border-border rounded-lg p-3 text-sm">
                                 <div className="flex items-center gap-2 mb-1">
                                   {s.user ? (
-                                    <Link to={`/admin/users/${s.user._id}`} className="font-medium text-indigo-600 hover:underline">
+                                    <Link to={`/admin/users/${s.user._id}`} className="font-medium text-primary hover:underline">
                                       {s.user.name}
                                     </Link>
                                   ) : (
-                                    <span className="font-medium">Unknown</span>
+                                    <span className="font-medium text-foreground">Unknown</span>
                                   )}
-                                  <span className={`px-2 py-0.5 rounded-full text-xs ${
-                                    s.status === 'approved' ? 'bg-green-100 text-green-800' :
-                                    s.status === 'rejected' ? 'bg-red-100 text-red-800' :
-                                    'bg-yellow-100 text-yellow-800'
-                                  }`}>
-                                    {s.status}
-                                  </span>
+                                  <span className={`badge ${subBadge[s.status] || 'badge-neutral'}`}>{s.status}</span>
                                 </div>
                                 {s.proofText && (
-                                  <p className="text-gray-700 whitespace-pre-wrap">
-                                    <span className="text-gray-500">Note: </span>{s.proofText}
+                                  <p className="text-foreground whitespace-pre-wrap">
+                                    <span className="text-muted">Note: </span>{s.proofText}
                                   </p>
                                 )}
                                 {s.proofImage && (
@@ -181,19 +171,19 @@ const ManageTasks = () => {
                                       : `${api.defaults.baseURL?.replace('/api', '')}/uploads/${s.proofImage}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="text-indigo-600 hover:underline"
+                                    className="text-primary hover:underline"
                                   >
                                     View upload
                                   </a>
                                 )}
                                 {s.reviewNote && (
-                                  <p className="text-gray-500 mt-1">Review note: {s.reviewNote}</p>
+                                  <p className="text-muted mt-1">Review note: {s.reviewNote}</p>
                                 )}
                               </div>
                             ))}
                           </div>
                         ) : (
-                          <span className="text-gray-400 text-sm">No submissions yet</span>
+                          <span className="text-muted text-sm">No submissions yet</span>
                         )}
                       </div>
                     </td>

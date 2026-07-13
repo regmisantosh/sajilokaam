@@ -1,7 +1,33 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useState } from 'react';
-import { FaBars, FaTimes, FaWallet } from 'react-icons/fa';
+import { FaBars, FaTimes, FaWallet, FaMoon, FaSun } from 'react-icons/fa';
+
+const navLinkClass = ({ isActive }) =>
+  `px-3 py-2 rounded-lg text-sm font-medium transition ${
+    isActive ? 'bg-primary-soft text-primary-soft-foreground' : 'text-muted hover:text-foreground hover:bg-surface-2'
+  }`;
+
+const ThemeToggle = () => {
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
+
+  const toggle = () => {
+    const next = !dark;
+    document.documentElement.classList.toggle('dark', next);
+    localStorage.setItem('theme', next ? 'dark' : 'light');
+    setDark(next);
+  };
+
+  return (
+    <button
+      onClick={toggle}
+      aria-label="Toggle theme"
+      className="p-2 rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition"
+    >
+      {dark ? <FaSun size={16} /> : <FaMoon size={16} />}
+    </button>
+  );
+};
 
 const Navbar = () => {
   const { user, logout } = useAuth();
@@ -13,55 +39,61 @@ const Navbar = () => {
     navigate('/login');
   };
 
+  const links = user
+    ? [
+        { to: '/tasks', label: 'Browse Tasks' },
+        { to: '/dashboard', label: 'Dashboard' },
+        { to: '/my-tasks', label: 'My Tasks' },
+        { to: '/post-task', label: 'Post Task' },
+      ]
+    : [{ to: '/tasks', label: 'Browse Tasks' }];
+
   return (
-    <nav className="bg-indigo-600 text-white shadow-lg">
+    <nav className="sticky top-0 z-40 bg-surface/90 backdrop-blur border-b border-border">
       <div className="max-w-7xl mx-auto px-4">
         <div className="flex justify-between items-center h-16">
-          <Link to="/" className="text-2xl font-bold tracking-tight">
+          <Link to="/" className="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground">
+            <span className="grid place-items-center w-8 h-8 rounded-lg bg-primary text-primary-foreground text-sm font-extrabold">
+              SK
+            </span>
             SajiloKaam
           </Link>
 
           {/* Desktop Menu */}
-          <div className="hidden md:flex items-center space-x-4">
-            <Link to="/tasks" className="hover:bg-indigo-700 px-3 py-2 rounded-md transition">
-              Browse Tasks
-            </Link>
+          <div className="hidden md:flex items-center gap-1">
+            {links.map((l) => (
+              <NavLink key={l.to} to={l.to} className={navLinkClass}>
+                {l.label}
+              </NavLink>
+            ))}
 
             {user ? (
               <>
-                <Link to="/dashboard" className="hover:bg-indigo-700 px-3 py-2 rounded-md transition">
-                  Dashboard
-                </Link>
-                <Link to="/my-tasks" className="hover:bg-indigo-700 px-3 py-2 rounded-md transition">
-                  My Tasks
-                </Link>
-                <Link to="/post-task" className="hover:bg-indigo-700 px-3 py-2 rounded-md transition">
-                  Post Task
-                </Link>
-                <Link to="/wallet" className="hover:bg-indigo-700 px-3 py-2 rounded-md flex items-center gap-1 transition">
-                  <FaWallet /> Wallet
-                </Link>
+                <NavLink to="/wallet" className={navLinkClass}>
+                  <span className="flex items-center gap-1.5">
+                    <FaWallet /> Wallet
+                  </span>
+                </NavLink>
                 {user.role === 'admin' && (
-                  <Link to="/admin" className="bg-yellow-500 hover:bg-yellow-600 px-3 py-2 rounded-md transition">
+                  <NavLink to="/admin" className="px-3 py-2 rounded-lg text-sm font-semibold badge-warning">
                     Admin
-                  </Link>
+                  </NavLink>
                 )}
-                <Link to="/profile" className="hover:bg-indigo-700 px-3 py-2 rounded-md transition">
+                <NavLink to="/profile" className={navLinkClass}>
                   {user.name}
-                </Link>
-                <button
-                  onClick={handleLogout}
-                  className="bg-red-500 hover:bg-red-600 px-3 py-2 rounded-md transition"
-                >
+                </NavLink>
+                <ThemeToggle />
+                <button onClick={handleLogout} className="btn btn-secondary btn-sm ml-1">
                   Logout
                 </button>
               </>
             ) : (
               <>
-                <Link to="/login" className="hover:bg-indigo-700 px-3 py-2 rounded-md transition">
+                <NavLink to="/login" className={navLinkClass}>
                   Login
-                </Link>
-                <Link to="/register" className="bg-white text-indigo-600 hover:bg-gray-100 px-4 py-2 rounded-md font-medium transition">
+                </NavLink>
+                <ThemeToggle />
+                <Link to="/register" className="btn btn-primary btn-sm ml-1">
                   Register
                 </Link>
               </>
@@ -69,33 +101,44 @@ const Navbar = () => {
           </div>
 
           {/* Mobile toggle */}
-          <button className="md:hidden" onClick={() => setIsOpen(!isOpen)}>
-            {isOpen ? <FaTimes size={24} /> : <FaBars size={24} />}
-          </button>
+          <div className="flex items-center gap-1 md:hidden">
+            <ThemeToggle />
+            <button className="p-2 text-foreground" onClick={() => setIsOpen(!isOpen)}>
+              {isOpen ? <FaTimes size={22} /> : <FaBars size={22} />}
+            </button>
+          </div>
         </div>
 
         {/* Mobile Menu */}
         {isOpen && (
-          <div className="md:hidden pb-4 space-y-2">
-            <Link to="/tasks" className="block hover:bg-indigo-700 px-3 py-2 rounded-md" onClick={() => setIsOpen(false)}>
-              Browse Tasks
-            </Link>
+          <div className="md:hidden pb-4 space-y-1">
+            {links.map((l) => (
+              <NavLink
+                key={l.to}
+                to={l.to}
+                className={({ isActive }) =>
+                  `block px-3 py-2 rounded-lg text-sm font-medium ${
+                    isActive ? 'bg-primary-soft text-primary-soft-foreground' : 'text-muted hover:bg-surface-2'
+                  }`
+                }
+                onClick={() => setIsOpen(false)}
+              >
+                {l.label}
+              </NavLink>
+            ))}
             {user ? (
               <>
-                <Link to="/dashboard" className="block hover:bg-indigo-700 px-3 py-2 rounded-md" onClick={() => setIsOpen(false)}>Dashboard</Link>
-                <Link to="/my-tasks" className="block hover:bg-indigo-700 px-3 py-2 rounded-md" onClick={() => setIsOpen(false)}>My Tasks</Link>
-                <Link to="/post-task" className="block hover:bg-indigo-700 px-3 py-2 rounded-md" onClick={() => setIsOpen(false)}>Post Task</Link>
-                <Link to="/wallet" className="block hover:bg-indigo-700 px-3 py-2 rounded-md" onClick={() => setIsOpen(false)}>Wallet</Link>
+                <Link to="/wallet" className="block px-3 py-2 rounded-lg text-sm text-muted hover:bg-surface-2" onClick={() => setIsOpen(false)}>Wallet</Link>
                 {user.role === 'admin' && (
-                  <Link to="/admin" className="block bg-yellow-500 hover:bg-yellow-600 px-3 py-2 rounded-md" onClick={() => setIsOpen(false)}>Admin</Link>
+                  <Link to="/admin" className="block px-3 py-2 rounded-lg text-sm font-semibold badge-warning" onClick={() => setIsOpen(false)}>Admin</Link>
                 )}
-                <Link to="/profile" className="block hover:bg-indigo-700 px-3 py-2 rounded-md" onClick={() => setIsOpen(false)}>{user.name}</Link>
-                <button onClick={() => { handleLogout(); setIsOpen(false); }} className="block w-full text-left bg-red-500 hover:bg-red-600 px-3 py-2 rounded-md">Logout</button>
+                <Link to="/profile" className="block px-3 py-2 rounded-lg text-sm text-muted hover:bg-surface-2" onClick={() => setIsOpen(false)}>{user.name}</Link>
+                <button onClick={() => { handleLogout(); setIsOpen(false); }} className="btn btn-secondary btn-sm w-full mt-1">Logout</button>
               </>
             ) : (
               <>
-                <Link to="/login" className="block hover:bg-indigo-700 px-3 py-2 rounded-md" onClick={() => setIsOpen(false)}>Login</Link>
-                <Link to="/register" className="block bg-white text-indigo-600 px-3 py-2 rounded-md font-medium" onClick={() => setIsOpen(false)}>Register</Link>
+                <Link to="/login" className="block px-3 py-2 rounded-lg text-sm text-muted hover:bg-surface-2" onClick={() => setIsOpen(false)}>Login</Link>
+                <Link to="/register" className="btn btn-primary btn-sm w-full mt-1" onClick={() => setIsOpen(false)}>Register</Link>
               </>
             )}
           </div>

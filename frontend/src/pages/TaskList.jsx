@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { FaSearch } from 'react-icons/fa';
 import api from '../utils/api';
 import TaskCard from '../components/TaskCard';
 
@@ -36,32 +37,27 @@ const TaskList = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <h1 className="text-3xl font-bold text-gray-800 mb-6">Browse Tasks</h1>
+    <div className="page">
+      <h1 className="page-title mb-1">Browse Tasks</h1>
+      <p className="text-muted mb-6">Find microtasks and start earning.</p>
 
       {/* Search & Filter */}
-      <div className="flex flex-col md:flex-row gap-4 mb-8">
+      <div className="flex flex-col md:flex-row gap-3 mb-8">
         <form onSubmit={handleSearch} className="flex flex-1 gap-2">
-          <input
-            type="text"
-            placeholder="Search tasks..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="flex-1 px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
-          />
-          <button
-            type="submit"
-            className="bg-indigo-600 text-white px-6 py-2 rounded-md hover:bg-indigo-700 transition"
-          >
-            Search
-          </button>
+          <div className="relative flex-1">
+            <FaSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted text-sm" />
+            <input
+              type="text"
+              placeholder="Search tasks..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="input pl-10"
+            />
+          </div>
+          <button type="submit" className="btn btn-primary">Search</button>
         </form>
 
-        <select
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          className="px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
-        >
+        <select value={category} onChange={(e) => setCategory(e.target.value)} className="select md:w-56">
           {categories.map((cat) => (
             <option key={cat} value={cat}>
               {cat === 'all' ? 'All Categories' : cat.charAt(0).toUpperCase() + cat.slice(1).replace('-', ' ')}
@@ -71,16 +67,16 @@ const TaskList = () => {
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+        <div className="flex justify-center py-16">
+          <div className="spinner h-12 w-12" />
         </div>
       ) : tasks.length === 0 ? (
-        <div className="text-center py-12 text-gray-500">
-          <p className="text-lg">No tasks found</p>
+        <div className="empty-state">
+          <p className="text-lg font-medium text-foreground">No tasks found</p>
           <p className="text-sm">Try a different search or category</p>
         </div>
       ) : (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {tasks.map((task) => (
             <TaskCard key={task._id} task={task} />
           ))}
