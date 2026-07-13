@@ -9,6 +9,7 @@ const statusBadge = {
   approved: 'badge-success',
   completed: 'badge-brand',
   closed: 'badge-warning',
+  cancelled: 'badge-danger',
   pending: 'badge-warning',
   expired: 'badge-danger',
   rejected: 'badge-danger',
@@ -41,6 +42,17 @@ const TaskDetail = () => {
       toast.error('Failed to load task');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleClose = async () => {
+    if (!window.confirm('Close this task? Unused escrow is refunded to your wallet and no new workers can enroll.')) return;
+    try {
+      const { data } = await api.post(`/tasks/${id}/close`);
+      toast.success(data.message || 'Task closed');
+      fetchTask();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to close task');
     }
   };
 
@@ -119,6 +131,9 @@ const TaskDetail = () => {
   const hasSubmitted = submissions.some((s) => s.user?._id === user?._id);
   const spotsLeft = task.maxWorkers - task.enrolledUsers.length;
   const isExpired = task.status === 'expired' || new Date(task.deadline) < new Date();
+  const isCancelled = task.status === 'cancelled';
+  const isClosed = isExpired || isCancelled;
+  const canClose = isOwner && (task.status === 'open' || task.status === 'closed');
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
@@ -155,17 +170,25 @@ const TaskDetail = () => {
           </button>
         )}
 
-        {/* Expired notice */}
-        {isExpired && !isOwner && !hasSubmitted && (
+        {canClose && (
+          <button onClick={handleClose} className="btn btn-danger">
+            Close Task
+          </button>
+        )}
+
+        {/* Closed / expired notice */}
+        {isClosed && !isOwner && !hasSubmitted && (
           <div className="alert alert-danger">
-            {isEnrolled
+            {isCancelled
+              ? 'This task has been closed. Enrollment and submissions are no longer accepted.'
+              : isEnrolled
               ? 'This task has expired. The submission window is closed.'
               : 'This task has expired. Enrollment is closed.'}
           </div>
         )}
 
         {/* Submission Form */}
-        {isEnrolled && !hasSubmitted && !isExpired && (
+        {isEnrolled && !hasSubmitted && !isClosed && (
           <div className="mt-8 bg-surface-2 rounded-[var(--radius)] p-6 border border-border">
             <h2 className="section-title mb-4">Submit Your Work</h2>
             <form onSubmit={handleSubmit} className="space-y-4">

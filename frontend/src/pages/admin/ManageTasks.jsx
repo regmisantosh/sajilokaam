@@ -25,14 +25,14 @@ const ManageTasks = () => {
     }
   };
 
-  const handleDelete = async (taskId) => {
-    if (!window.confirm('Are you sure you want to delete this task?')) return;
+  const handleClose = async (taskId) => {
+    if (!window.confirm('Close this task? Unused escrow is refunded to the poster and no new workers can enroll.')) return;
     try {
-      await api.delete(`/admin/tasks/${taskId}`);
-      toast.success('Task deleted');
+      await api.post(`/admin/tasks/${taskId}/close`);
+      toast.success('Task closed');
       fetchTasks();
     } catch (error) {
-      toast.error('Failed to delete task');
+      toast.error(error.response?.data?.message || 'Failed to close task');
     }
   };
 
@@ -92,9 +92,13 @@ const ManageTasks = () => {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <button onClick={() => handleDelete(task._id)} className="btn btn-danger btn-sm">
-                      Delete
-                    </button>
+                    {['open', 'closed'].includes(task.status) ? (
+                      <button onClick={() => handleClose(task._id)} className="btn btn-danger btn-sm">
+                        Close
+                      </button>
+                    ) : (
+                      <span className="text-muted">—</span>
+                    )}
                   </td>
                 </tr>
                 {expandedId === task._id && (

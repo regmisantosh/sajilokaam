@@ -28,7 +28,7 @@ const taskSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['open', 'closed', 'completed', 'expired'],
+      enum: ['open', 'closed', 'completed', 'expired', 'cancelled'],
       default: 'open',
     },
     postedBy: {

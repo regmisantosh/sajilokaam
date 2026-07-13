@@ -16,10 +16,17 @@ const settleExpiredTask = async (taskId) => {
     { new: true }
   );
   if (!task) return null;
+  await refundUnusedEscrow(task, 'expired');
+  return task;
+};
 
-  // Escrow already consumed: approved -> paid to worker, rejected -> refunded on review.
-  // Pending submissions are HELD: their escrow stays locked so the poster can still
-  // approve (pay worker) or reject (refund poster) them after expiry — so exclude them.
+// Refund the still-locked escrow (slots nobody submitted work for) back to the poster
+// and log it. Shared by expiry and manual close — `task` must already be atomically
+// moved out of open/closed so this runs at most once per task.
+// Escrow already consumed: approved -> paid to worker, rejected -> refunded on review.
+// Pending submissions are HELD: their escrow stays locked so the poster can still
+// approve (pay worker) or reject (refund poster) them afterwards — so exclude them.
+const refundUnusedEscrow = async (task, reason) => {
   const [approvedCount, rejectedCount, pendingCount] = await Promise.all([
     Submission.countDocuments({ task: task._id, status: 'approved' }),
     Submission.countDocuments({ task: task._id, status: 'rejected' }),
@@ -37,13 +44,11 @@ const settleExpiredTask = async (taskId) => {
       type: 'deposit',
       amount: refundAmount,
       status: 'approved',
-      remarks: `Refund for expired task: ${task.title}`,
+      remarks: `Refund for ${reason} task: ${task.title}`,
     });
   }
-
   // ponytail: pending submissions are left untouched (held) — poster resolves them
   // via reviewSubmission. Money stays locked until they do; there is no auto-timeout.
-  return task;
 };
 
 // Sweep all past-deadline tasks and settle them. Called on an interval from the
@@ -274,6 +279,38 @@ const enrollInTask = async (req, res) => {
   }
 };
 
+// POST /api/tasks/:id/close — poster or admin ends a task early.
+// Same escrow settlement as expiry: refund the unused (never-submitted) slots,
+// block further enrollment/submission, hold pending submissions for review.
+const closeTask = async (req, res) => {
+  try {
+    const task = await Task.findById(req.params.id);
+    if (!task) {
+      return res.status(404).json({ message: 'Task not found' });
+    }
+
+    const isOwner = task.postedBy.toString() === req.user._id.toString();
+    if (!isOwner && req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Only the poster or an admin can close this task' });
+    }
+
+    // Atomic claim: an active task can be closed only once, even under concurrency.
+    const closed = await Task.findOneAndUpdate(
+      { _id: task._id, status: { $in: ['open', 'closed'] } },
+      { status: 'cancelled' },
+      { new: true }
+    );
+    if (!closed) {
+      return res.status(400).json({ message: 'Task is already completed, expired, or closed' });
+    }
+
+    await refundUnusedEscrow(closed, 'closed');
+    res.json({ message: 'Task closed. Unused escrow refunded to your wallet.' });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 // POST /api/tasks/:id/submit
 const submitTask = async (req, res) => {
   try {
@@ -283,6 +320,10 @@ const submitTask = async (req, res) => {
     const task = await Task.findById(req.params.id);
     if (!task) {
       return res.status(404).json({ message: 'Task not found' });
+    }
+
+    if (task.status === 'cancelled') {
+      return res.status(400).json({ message: 'Task has been closed. Submissions are no longer accepted.' });
     }
 
     if (task.status === 'expired' || new Date(task.deadline) < new Date()) {
@@ -409,5 +450,6 @@ module.exports = {
   enrollInTask,
   submitTask,
   reviewSubmission,
+  closeTask,
   sweepExpiredTasks,
 };
