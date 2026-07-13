@@ -56,7 +56,19 @@ const TaskDetail = () => {
     }
   };
 
+  const handleCancelEnrollment = async () => {
+    if (!window.confirm('Cancel your enrollment in this task?')) return;
+    try {
+      await api.post(`/tasks/${id}/cancel-enrollment`);
+      toast.success('Enrollment cancelled');
+      fetchTask();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to cancel enrollment');
+    }
+  };
+
   const handleEnroll = async () => {
+    if (!window.confirm('Enroll in this task? You commit to completing it before the deadline.')) return;
     try {
       await api.post(`/tasks/${id}/enroll`);
       toast.success('Enrolled successfully!');
@@ -68,6 +80,10 @@ const TaskDetail = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!proofText.trim()) {
+      toast.error('Please describe your work before submitting');
+      return;
+    }
     setSubmitting(true);
     try {
       const formData = new FormData();
@@ -134,6 +150,7 @@ const TaskDetail = () => {
   const isCancelled = task.status === 'cancelled';
   const isClosed = isExpired || isCancelled;
   const canClose = isOwner && (task.status === 'open' || task.status === 'closed');
+  const canCancelEnrollment = isEnrolled && !isOwner && !isClosed && !hasSubmitted;
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
@@ -173,6 +190,12 @@ const TaskDetail = () => {
         {canClose && (
           <button onClick={handleClose} className="btn btn-danger">
             Close Task
+          </button>
+        )}
+
+        {canCancelEnrollment && (
+          <button onClick={handleCancelEnrollment} className="btn btn-secondary mt-3">
+            Cancel Enrollment
           </button>
         )}
 
