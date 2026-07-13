@@ -1,11 +1,14 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
 import { FaArrowDown, FaArrowUp } from 'react-icons/fa';
+import { useAuth } from '../context/AuthContext';
 
 const txBadge = { approved: 'badge-success', rejected: 'badge-danger', pending: 'badge-warning' };
 
 const Wallet = () => {
+  const { user } = useAuth();
   const [balance, setBalance] = useState(0);
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -84,7 +87,9 @@ const Wallet = () => {
         <div className="flex flex-wrap gap-3 mt-6">
           <button
             onClick={() => { setShowDeposit(true); setShowWithdraw(false); }}
-            className="btn bg-white text-primary hover:bg-emerald-50"
+            disabled={!user?.isVerified}
+            title={!user?.isVerified ? 'Verify your account to deposit' : ''}
+            className="btn bg-white text-primary hover:bg-emerald-50 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <FaArrowDown /> Deposit
           </button>
@@ -95,6 +100,11 @@ const Wallet = () => {
             <FaArrowUp /> Withdraw
           </button>
         </div>
+        {!user?.isVerified && (
+          <p className="text-sm opacity-90 mt-4">
+            <Link to="/verify" className="underline font-medium">Verify your account</Link> to deposit funds.
+          </p>
+        )}
       </div>
 
       {/* Deposit Form */}
@@ -104,7 +114,7 @@ const Wallet = () => {
           <form onSubmit={handleDeposit} className="space-y-4">
             <div>
               <label className="label">Amount (Rs.)</label>
-              <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} className="input" min="1" required />
+              <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} onWheel={(e) => e.target.blur()} className="input" min="1" required />
             </div>
             <div>
               <label className="label">Remarks (optional)</label>
@@ -129,7 +139,7 @@ const Wallet = () => {
           <form onSubmit={handleWithdraw} className="space-y-4">
             <div>
               <label className="label">Amount (Rs.)</label>
-              <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} className="input" min="1" max={balance} required />
+              <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} onWheel={(e) => e.target.blur()} className="input" min="1" max={balance} required />
             </div>
             <div>
               <label className="label">Remarks (optional)</label>
