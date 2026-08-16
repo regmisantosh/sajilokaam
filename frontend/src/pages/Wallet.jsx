@@ -44,7 +44,7 @@ const Wallet = () => {
     try {
       const formData = new FormData();
       formData.append('amount', Number(amount));
-      formData.append('paymentMode', paymentMode);
+      formData.append('paymentMode', 'BankTransfer');
       formData.append('proof', proofFile);
       await api.post('/wallet/deposit', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -130,10 +130,14 @@ const Wallet = () => {
             </div>
             <div>
               <label className="label">Payment Mode</label>
-              <select value={paymentMode} onChange={(e) => setPaymentMode(e.target.value)} className="input" required>
-                <option value="eSewa">eSewa</option>
-                <option value="Khalti">Khalti</option>
+              <select value="BankTransfer" onChange={() => {}} className="input" required>
+                <option value="BankTransfer">Bank Transfer</option>
               </select>
+            </div>
+            <div className="bg-primary/10 text-primary-soft-foreground p-4 rounded-lg text-sm space-y-1">
+              <p><span className="font-semibold">Account Name:</span> SajiloKaam</p>
+              <p><span className="font-semibold">Bank Name:</span> NABIL BANK LIMITED</p>
+              <p><span className="font-semibold">Account Number:</span> 01201012345678</p>
             </div>
             <div>
               <label className="label">Payment Proof</label>
@@ -147,8 +151,8 @@ const Wallet = () => {
               <p className="text-xs text-muted mt-1">Accepted: JPG, PNG, PDF (max 5MB)</p>
             </div>
             <div className="alert alert-warning">
-              ⚠️ Only transfers from the {paymentMode} account linked to your registered phone number will be
-              accepted. Third-party and bank transfers will <span className="font-semibold">not</span> be refunded!
+              ⚠️ Only transfers from your own bank account with matching name will be
+              accepted. Third-party transfers will <span className="font-semibold">not</span> be verified!
             </div>
             <div className="flex gap-3">
               <button type="submit" disabled={submitting} className="btn btn-primary">

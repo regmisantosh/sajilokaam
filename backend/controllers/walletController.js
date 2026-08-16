@@ -25,7 +25,7 @@ const requestDeposit = async (req, res) => {
       return res.status(400).json({ message: 'Minimum deposit is Rs. 100' });
     }
 
-    if (!paymentMode || !['eSewa', 'Khalti'].includes(paymentMode)) {
+    if (!paymentMode || !['eSewa', 'Khalti', 'BankTransfer'].includes(paymentMode)) {
       return res.status(400).json({ message: 'Please select a valid payment mode' });
     }
 
