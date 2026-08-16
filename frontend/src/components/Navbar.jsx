@@ -53,9 +53,7 @@ const Navbar = () => {
       <div className="max-w-7xl mx-auto px-4">
         <div className="flex justify-between items-center h-16">
           <Link to="/" className="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground">
-            <span className="grid place-items-center w-8 h-8 rounded-lg bg-primary text-primary-foreground text-sm font-extrabold">
-              SK
-            </span>
+            <img src="/brand/logo.svg" alt="SajiloKaam" className="w-8 h-8 rounded-lg object-cover" />
             SajiloKaam
           </Link>
 
