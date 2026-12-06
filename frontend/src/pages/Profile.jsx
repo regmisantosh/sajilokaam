@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
@@ -13,9 +13,8 @@ const Profile = () => {
 
   // Pull the latest profile (e.g. admin-side verification changes) so it shows without re-login.
   useEffect(() => {
-    refreshUser();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    refreshUser().catch(() => {});
+  }, [refreshUser]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

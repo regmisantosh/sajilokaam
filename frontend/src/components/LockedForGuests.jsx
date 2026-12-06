@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 // Renders its children only for logged-in users. Guests get a message
 // prompting them to log in or register instead of the protected page.

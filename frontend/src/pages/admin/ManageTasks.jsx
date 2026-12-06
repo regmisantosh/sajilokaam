@@ -1,4 +1,4 @@
-import { useState, useEffect, Fragment } from 'react';
+import { useState, useEffect, useCallback, Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
@@ -10,20 +10,34 @@ const ManageTasks = () => {
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState(null);
 
-  useEffect(() => {
-    fetchTasks();
-  }, []);
-
-  const fetchTasks = async () => {
+  const fetchTasks = useCallback(async () => {
     try {
       const { data } = await api.get('/admin/tasks');
       setTasks(data);
-    } catch (error) {
+    } catch {
       toast.error('Failed to load tasks');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const { data } = await api.get('/admin/tasks');
+        if (!cancelled) setTasks(data);
+      } catch {
+        if (!cancelled) toast.error('Failed to load tasks');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleClose = async (taskId) => {
     if (!window.confirm('Close this task? Unused escrow is refunded to the poster and no new workers can enroll.')) return;

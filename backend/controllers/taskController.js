@@ -2,14 +2,37 @@ const Task = require('../models/Task');
 const Submission = require('../models/Submission');
 const User = require('../models/User');
 const Transaction = require('../models/Transaction');
+const { escapeRegex, isValidObjectId, handleControllerError } = require('../utils/helpers');
+
+const ALLOWED_CATEGORIES = [
+  'survey',
+  'data-entry',
+  'review',
+  'testing',
+  'social-media',
+  'writing',
+  'design',
+  'other',
+];
+
+// Interpret date-only strings (YYYY-MM-DD) as end-of-day UTC so selecting
+// today's date does not immediately expire at 00:00 UTC.
+const parseDeadline = (raw) => {
+  if (!raw) return null;
+  if (typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.trim())) {
+    return new Date(`${raw.trim()}T23:59:59.999Z`);
+  }
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
 
 // Settle a single task that has passed its deadline.
 // Refunds the still-locked escrow (slots never paid out to a worker) back to the
 // poster and logs a transaction. Idempotent + concurrency-safe: the status is
 // atomically claimed, so it can only run once per task even if the background
-// sweep and a request hit it at the same time. Returns the task if it settled it,
-// otherwise null (not expired yet, or already settled).
+// sweep and a request hit it at the same time.
 const settleExpiredTask = async (taskId) => {
+  if (!isValidObjectId(taskId)) return null;
   const task = await Task.findOneAndUpdate(
     { _id: taskId, status: { $in: ['open', 'closed'] }, deadline: { $lt: new Date() } },
     { status: 'expired' },
@@ -23,9 +46,6 @@ const settleExpiredTask = async (taskId) => {
 // Refund the still-locked escrow (slots nobody submitted work for) back to the poster
 // and log it. Shared by expiry and manual close — `task` must already be atomically
 // moved out of open/closed so this runs at most once per task.
-// Escrow already consumed: approved -> paid to worker, rejected -> refunded on review.
-// Pending submissions are HELD: their escrow stays locked so the poster can still
-// approve (pay worker) or reject (refund poster) them afterwards — so exclude them.
 const refundUnusedEscrow = async (task, reason) => {
   const [approvedCount, rejectedCount, pendingCount] = await Promise.all([
     Submission.countDocuments({ task: task._id, status: 'approved' }),
@@ -33,7 +53,6 @@ const refundUnusedEscrow = async (task, reason) => {
     Submission.countDocuments({ task: task._id, status: 'pending' }),
   ]);
 
-  // Refund only the slots nobody submitted work for (not enrolled / enrolled-but-not-submitted).
   const remainingSlots = task.maxWorkers - approvedCount - rejectedCount - pendingCount;
   const refundAmount = remainingSlots > 0 ? remainingSlots * task.reward : 0;
 
@@ -57,13 +76,9 @@ const refundUnusedEscrow = async (task, reason) => {
     task.enrolledUsers = kept;
     await task.save();
   }
-
-  // ponytail: pending submissions are left untouched (held) — poster resolves them
-  // via reviewSubmission. Money stays locked until they do; there is no auto-timeout.
 };
 
-// Sweep all past-deadline tasks and settle them. Called on an interval from the
-// server so escrow is returned even if nobody opens the task.
+// Sweep all past-deadline tasks and settle them.
 const sweepExpiredTasks = async () => {
   const expired = await Task.find({
     status: { $in: ['open', 'closed'] },
@@ -85,43 +100,83 @@ const createTask = async (req, res) => {
   try {
     const { title, description, category, reward, maxWorkers, deadline, instructions } = req.body;
 
-    const totalCost = reward * maxWorkers;
+    if (typeof title !== 'string' || !title.trim()) {
+      return res.status(400).json({ message: 'Task title is required' });
+    }
+    if (typeof description !== 'string' || !description.trim()) {
+      return res.status(400).json({ message: 'Task description is required' });
+    }
+    if (!ALLOWED_CATEGORIES.includes(category)) {
+      return res.status(400).json({ message: 'Invalid task category' });
+    }
 
-    // Check wallet balance
-    const user = await User.findById(req.user._id);
-    if (user.walletBalance < totalCost) {
+    const parsedReward = Number(reward);
+    if (!Number.isFinite(parsedReward) || parsedReward < 1) {
+      return res.status(400).json({ message: 'Reward must be a valid number of at least Rs. 1' });
+    }
+
+    const parsedMaxWorkers = Number(maxWorkers);
+    if (!Number.isInteger(parsedMaxWorkers) || parsedMaxWorkers < 1) {
+      return res.status(400).json({ message: 'Max workers must be a whole number of at least 1' });
+    }
+
+    const parsedDeadline = parseDeadline(deadline);
+    if (!parsedDeadline || parsedDeadline <= new Date()) {
+      return res.status(400).json({ message: 'Deadline must be a valid future date' });
+    }
+
+    const totalCost = parsedReward * parsedMaxWorkers;
+    if (!Number.isFinite(totalCost) || totalCost < 1) {
+      return res.status(400).json({ message: 'Invalid total task cost' });
+    }
+
+    // Atomically check balance and deduct escrow to prevent double-spending
+    const debitedUser = await User.findOneAndUpdate(
+      { _id: req.user._id, walletBalance: { $gte: totalCost } },
+      { $inc: { walletBalance: -totalCost } },
+      { new: true }
+    );
+
+    if (!debitedUser) {
+      const currentUser = await User.findById(req.user._id);
+      if (!currentUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
       return res.status(400).json({
-        message: `Insufficient wallet balance. You need Rs. ${totalCost} but have Rs. ${user.walletBalance}`,
+        message: `Insufficient wallet balance. You need Rs. ${totalCost} but have Rs. ${currentUser.walletBalance}`,
       });
     }
 
-    // Deduct from wallet (escrow)
-    user.walletBalance -= totalCost;
-    await user.save();
+    let task;
+    try {
+      task = await Task.create({
+        title: title.trim(),
+        description: description.trim(),
+        category,
+        reward: parsedReward,
+        maxWorkers: parsedMaxWorkers,
+        deadline: parsedDeadline,
+        instructions: typeof instructions === 'string' ? instructions : '',
+        postedBy: req.user._id,
+      });
+    } catch (creationError) {
+      // Roll back the deducted escrow if task creation fails
+      await User.findByIdAndUpdate(req.user._id, { $inc: { walletBalance: totalCost } });
+      throw creationError;
+    }
 
-    // Log the transaction
+    // Log the escrow transaction
     await Transaction.create({
-      user: user._id,
+      user: req.user._id,
       type: 'task_payment',
       amount: totalCost,
       status: 'approved',
-      remarks: `Escrow for task: ${title}`,
-    });
-
-    const task = await Task.create({
-      title,
-      description,
-      category,
-      reward,
-      maxWorkers,
-      deadline,
-      instructions,
-      postedBy: req.user._id,
+      remarks: `Escrow for task: ${task.title}`,
     });
 
     res.status(201).json(task);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    handleControllerError(res, error);
   }
 };
 
@@ -129,13 +184,16 @@ const createTask = async (req, res) => {
 const getTasks = async (req, res) => {
   try {
     const { category, search } = req.query;
-    const filter = { status: 'open' };
+    const filter = { status: 'open', deadline: { $gt: new Date() } };
 
-    if (category) filter.category = category;
-    if (search) {
+    if (typeof category === 'string' && ALLOWED_CATEGORIES.includes(category)) {
+      filter.category = category;
+    }
+    if (typeof search === 'string' && search.trim()) {
+      const safeSearch = escapeRegex(search.trim());
       filter.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
+        { title: { $regex: safeSearch, $options: 'i' } },
+        { description: { $regex: safeSearch, $options: 'i' } },
       ];
     }
 
@@ -152,7 +210,9 @@ const getTasks = async (req, res) => {
         user: req.user._id,
       }).lean();
       const subStatus = {};
-      subs.forEach((s) => { subStatus[s.task.toString()] = s.status; });
+      subs.forEach((s) => {
+        subStatus[s.task.toString()] = s.status;
+      });
 
       tasks.forEach((task) => {
         if (task.postedBy?._id?.toString() === uid) {
@@ -173,7 +233,7 @@ const getTasks = async (req, res) => {
 
     res.json(tasks);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    handleControllerError(res, error);
   }
 };
 
@@ -183,7 +243,7 @@ const getMyPostedTasks = async (req, res) => {
     const tasks = await Task.find({ postedBy: req.user._id }).sort({ createdAt: -1 });
     res.json(tasks);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    handleControllerError(res, error);
   }
 };
 
@@ -195,7 +255,6 @@ const getMyEnrolledTasks = async (req, res) => {
       .sort({ createdAt: -1 })
       .lean();
 
-    // Fetch user's submissions for all enrolled tasks
     const taskIds = tasks.map((t) => t._id);
     const submissions = await Submission.find({
       task: { $in: taskIds },
@@ -217,84 +276,117 @@ const getMyEnrolledTasks = async (req, res) => {
 
     res.json(tasksWithStatus);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    handleControllerError(res, error);
   }
 };
 
 // GET /api/tasks/:id
 const getTaskById = async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid task ID' });
+    }
+
     // Settle first so an expired task reflects its final status + refund on load
     await settleExpiredTask(req.params.id);
 
     const task = await Task.findById(req.params.id)
-      .populate('postedBy', 'name email')
+      .populate('postedBy', 'name')
       .populate('enrolledUsers', 'name');
 
     if (!task) {
       return res.status(404).json({ message: 'Task not found' });
     }
 
-    // Get submissions for this task
-    const submissions = await Submission.find({ task: task._id })
-      .populate('user', 'name email');
+    // Scope submissions to prevent leaking other workers' proofs or emails:
+    // - Owner / Admin: all submissions for this task (with submitter name only)
+    // - Authenticated worker: only their own submission
+    // - Guest: no submissions
+    let submissions = [];
+    if (req.user) {
+      const isOwner = task.postedBy?._id?.toString() === req.user._id.toString();
+      const isAdmin = req.user.role === 'admin';
+      const subFilter =
+        isOwner || isAdmin ? { task: task._id } : { task: task._id, user: req.user._id };
+      submissions = await Submission.find(subFilter).populate('user', 'name');
+    }
 
     res.json({ task, submissions });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    handleControllerError(res, error);
   }
 };
 
 // POST /api/tasks/:id/enroll
 const enrollInTask = async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid task ID' });
+    }
+
     // If the deadline has passed, settle it now and reject the enrollment
     if (await settleExpiredTask(req.params.id)) {
       return res.status(400).json({ message: 'Task has expired. Enrollment is closed.' });
     }
 
-    const task = await Task.findById(req.params.id);
-    if (!task) {
-      return res.status(404).json({ message: 'Task not found' });
-    }
+    // Atomically enroll only if open, not expired, not owner, not already enrolled, and slots remain
+    const updated = await Task.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        status: 'open',
+        deadline: { $gt: new Date() },
+        postedBy: { $ne: req.user._id },
+        enrolledUsers: { $ne: req.user._id },
+        $expr: { $lt: [{ $size: '$enrolledUsers' }, '$maxWorkers'] },
+      },
+      { $addToSet: { enrolledUsers: req.user._id } },
+      { new: true }
+    );
 
-    if (new Date(task.deadline) < new Date()) {
-      return res.status(400).json({ message: 'Task has expired. Enrollment is closed.' });
-    }
-
-    if (task.status !== 'open') {
+    if (!updated) {
+      const task = await Task.findById(req.params.id);
+      if (!task) {
+        return res.status(404).json({ message: 'Task not found' });
+      }
+      if (task.status === 'expired' || new Date(task.deadline) < new Date()) {
+        return res.status(400).json({ message: 'Task has expired. Enrollment is closed.' });
+      }
+      if (task.postedBy.toString() === req.user._id.toString()) {
+        return res.status(400).json({ message: 'You cannot enroll in your own task' });
+      }
+      if (task.enrolledUsers.some((u) => u.toString() === req.user._id.toString())) {
+        return res.status(400).json({ message: 'Already enrolled in this task' });
+      }
+      if (task.enrolledUsers.length >= task.maxWorkers) {
+        return res.status(400).json({ message: 'Task is full' });
+      }
       return res.status(400).json({ message: 'Task is no longer open' });
     }
 
-    if (task.postedBy.toString() === req.user._id.toString()) {
-      return res.status(400).json({ message: 'You cannot enroll in your own task' });
+    if (updated.enrolledUsers.length >= updated.maxWorkers) {
+      await Task.findOneAndUpdate(
+        {
+          _id: updated._id,
+          status: 'open',
+          $expr: { $gte: [{ $size: '$enrolledUsers' }, '$maxWorkers'] },
+        },
+        { status: 'closed' }
+      );
     }
-
-    if (task.enrolledUsers.includes(req.user._id)) {
-      return res.status(400).json({ message: 'Already enrolled in this task' });
-    }
-
-    if (task.enrolledUsers.length >= task.maxWorkers) {
-      return res.status(400).json({ message: 'Task is full' });
-    }
-
-    task.enrolledUsers.push(req.user._id);
-    if (task.enrolledUsers.length >= task.maxWorkers) {
-      task.status = 'closed';
-    }
-    await task.save();
 
     res.json({ message: 'Successfully enrolled in task' });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    handleControllerError(res, error);
   }
 };
 
 // POST /api/tasks/:id/close — poster or admin ends a task early.
-// Same escrow settlement as expiry: refund the unused (never-submitted) slots,
-// block further enrollment/submission, hold pending submissions for review.
 const closeTask = async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid task ID' });
+    }
+
     const task = await Task.findById(req.params.id);
     if (!task) {
       return res.status(404).json({ message: 'Task not found' });
@@ -316,18 +408,20 @@ const closeTask = async (req, res) => {
     }
 
     await refundUnusedEscrow(closed, 'closed');
-    res.json({ message: 'Task closed. Unused escrow refunded to your wallet.' });
+    const refundTarget = isOwner ? 'your wallet' : "the poster's wallet";
+    res.json({ message: `Task closed. Unused escrow refunded to ${refundTarget}.` });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    handleControllerError(res, error);
   }
 };
 
-// POST /api/tasks/:id/cancel-enrollment — an enrolled worker withdraws before
-// submitting. Only allowed while they have no submission: once work is submitted it
-// can't be withdrawn. No escrow moves — enrolling never took money, and the freed
-// slot's escrow returns to the poster at expiry (or is consumed if someone else takes it).
+// POST /api/tasks/:id/cancel-enrollment
 const cancelEnrollment = async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid task ID' });
+    }
+
     // Settle first so you can't withdraw from a task that just expired
     await settleExpiredTask(req.params.id);
 
@@ -349,22 +443,29 @@ const cancelEnrollment = async (req, res) => {
       return res.status(400).json({ message: 'You have already submitted; enrollment can no longer be cancelled' });
     }
 
-    task.enrolledUsers = task.enrolledUsers.filter((u) => u.toString() !== req.user._id.toString());
-    // A spot opened up — reopen a previously-full task for new enrollments.
-    if (task.status === 'closed') {
-      task.status = 'open';
+    const updated = await Task.findOneAndUpdate(
+      { _id: task._id, status: { $in: ['open', 'closed'] }, enrolledUsers: req.user._id },
+      { $pull: { enrolledUsers: req.user._id } },
+      { new: true }
+    );
+
+    if (updated && updated.status === 'closed' && updated.enrolledUsers.length < updated.maxWorkers) {
+      await Task.findOneAndUpdate({ _id: task._id, status: 'closed' }, { status: 'open' });
     }
-    await task.save();
 
     res.json({ message: 'Enrollment cancelled' });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    handleControllerError(res, error);
   }
 };
 
 // POST /api/tasks/:id/submit
 const submitTask = async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid task ID' });
+    }
+
     // Settle if the deadline passed; work can't be submitted to an expired task
     await settleExpiredTask(req.params.id);
 
@@ -381,11 +482,11 @@ const submitTask = async (req, res) => {
       return res.status(400).json({ message: 'Task has expired. Submissions are closed.' });
     }
 
-    if (!task.enrolledUsers.includes(req.user._id)) {
+    if (!task.enrolledUsers.some((u) => u.toString() === req.user._id.toString())) {
       return res.status(400).json({ message: 'You are not enrolled in this task' });
     }
 
-    if (!req.body.proofText || !req.body.proofText.trim()) {
+    if (typeof req.body.proofText !== 'string' || !req.body.proofText.trim()) {
       return res.status(400).json({ message: 'Please describe your work before submitting' });
     }
 
@@ -400,26 +501,33 @@ const submitTask = async (req, res) => {
     const submission = await Submission.create({
       task: task._id,
       user: req.user._id,
-      proofText: req.body.proofText || '',
+      proofText: req.body.proofText.trim(),
       proofImage: req.file ? req.file.path : null, // Cloudinary public URL
     });
 
     res.status(201).json(submission);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    if (error.code === 11000) {
+      return res.status(400).json({ message: 'You have already submitted for this task' });
+    }
+    handleControllerError(res, error);
   }
 };
 
 // PUT /api/tasks/:taskId/submissions/:submissionId/review
 const reviewSubmission = async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.taskId) || !isValidObjectId(req.params.submissionId)) {
+      return res.status(400).json({ message: 'Invalid task or submission ID' });
+    }
+
     const { action, reviewNote } = req.body; // 'approve' or 'reject'
 
     if (!['approve', 'reject'].includes(action)) {
       return res.status(400).json({ message: 'Invalid action. Use approve or reject.' });
     }
 
-    if (action === 'reject' && (!reviewNote || !reviewNote.trim())) {
+    if (action === 'reject' && (typeof reviewNote !== 'string' || !reviewNote.trim())) {
       return res.status(400).json({ message: 'Rejection reason is required.' });
     }
 
@@ -431,68 +539,81 @@ const reviewSubmission = async (req, res) => {
       return res.status(404).json({ message: 'Task not found' });
     }
 
-    // Expired tasks refund only the unsubmitted slots; submissions that were made
-    // before expiry are held and can still be reviewed here (approve pays the worker,
-    // reject refunds the poster). Only pending ones remain (enforced below).
-
     // Only the task poster can review submissions
     if (task.postedBy.toString() !== req.user._id.toString()) {
       return res.status(403).json({ message: 'Only the task poster can review submissions' });
     }
 
-    const submission = await Submission.findById(req.params.submissionId);
+    const newStatus = action === 'approve' ? 'approved' : 'rejected';
+    const note =
+      action === 'approve'
+        ? typeof reviewNote === 'string'
+          ? reviewNote.trim()
+          : ''
+        : reviewNote.trim();
+
+    // Atomically claim the pending submission so concurrent reviews cannot double-credit
+    const submission = await Submission.findOneAndUpdate(
+      { _id: req.params.submissionId, task: task._id, status: 'pending' },
+      { status: newStatus, reviewNote: note },
+      { new: true }
+    );
+
     if (!submission) {
-      return res.status(404).json({ message: 'Submission not found' });
-    }
-
-    if (submission.task.toString() !== task._id.toString()) {
-      return res.status(400).json({ message: 'Submission does not belong to this task' });
-    }
-
-    if (submission.status !== 'pending') {
+      const existing = await Submission.findById(req.params.submissionId);
+      if (!existing) {
+        return res.status(404).json({ message: 'Submission not found' });
+      }
+      if (existing.task.toString() !== task._id.toString()) {
+        return res.status(400).json({ message: 'Submission does not belong to this task' });
+      }
       return res.status(400).json({ message: 'Submission already reviewed' });
     }
 
     if (action === 'approve') {
-      submission.status = 'approved';
-      submission.reviewNote = reviewNote || '';
+      const worker = await User.findByIdAndUpdate(
+        submission.user,
+        { $inc: { walletBalance: task.reward } },
+        { new: true }
+      );
+      if (worker) {
+        await Transaction.create({
+          user: submission.user,
+          type: 'earning',
+          amount: task.reward,
+          status: 'approved',
+          remarks: `Earning from task: ${task.title}`,
+        });
+      }
 
-      // Credit worker's wallet
-      const worker = await User.findById(submission.user);
-      worker.walletBalance += task.reward;
-      await worker.save();
-
-      // Log earning transaction
-      await Transaction.create({
-        user: submission.user,
-        type: 'earning',
-        amount: task.reward,
-        status: 'approved',
-        remarks: `Earning from task: ${task.title}`,
-      });
+      // Mark task as completed once all worker slots have approved submissions
+      const approvedCount = await Submission.countDocuments({ task: task._id, status: 'approved' });
+      if (approvedCount >= task.maxWorkers) {
+        await Task.findOneAndUpdate(
+          { _id: task._id, status: { $in: ['open', 'closed'] } },
+          { status: 'completed' }
+        );
+      }
     } else {
-      submission.status = 'rejected';
-      submission.reviewNote = reviewNote.trim();
-
-      // Refund task poster
-      const poster = await User.findById(task.postedBy);
-      poster.walletBalance += task.reward;
-      await poster.save();
-
-      // Log refund transaction
-      await Transaction.create({
-        user: task.postedBy,
-        type: 'deposit',
-        amount: task.reward,
-        status: 'approved',
-        remarks: `Refund for rejected submission on task: ${task.title}`,
-      });
+      const poster = await User.findByIdAndUpdate(
+        task.postedBy,
+        { $inc: { walletBalance: task.reward } },
+        { new: true }
+      );
+      if (poster) {
+        await Transaction.create({
+          user: task.postedBy,
+          type: 'deposit',
+          amount: task.reward,
+          status: 'approved',
+          remarks: `Refund for rejected submission on task: ${task.title}`,
+        });
+      }
     }
 
-    await submission.save();
     res.json({ message: `Submission ${action}d successfully`, submission });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    handleControllerError(res, error);
   }
 };
 
@@ -508,4 +629,5 @@ module.exports = {
   reviewSubmission,
   closeTask,
   sweepExpiredTasks,
+  settleExpiredTask,
 };

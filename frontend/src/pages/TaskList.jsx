@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { FaSearch } from 'react-icons/fa';
 import api from '../utils/api';
 import TaskCard from '../components/TaskCard';
@@ -10,30 +10,32 @@ const TaskList = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
+  const searchRef = useRef('');
 
-  useEffect(() => {
-    fetchTasks();
-  }, [category]);
-
-  const fetchTasks = async () => {
+  const fetchTasks = useCallback(async (searchQuery) => {
     setLoading(true);
     try {
       const params = {};
       if (category !== 'all') params.category = category;
-      if (search) params.search = search;
+      if (searchQuery) params.search = searchQuery;
 
       const { data } = await api.get('/tasks', { params });
       setTasks(data);
-    } catch (error) {
+    } catch {
       console.error('Failed to fetch tasks');
     } finally {
       setLoading(false);
     }
-  };
+  }, [category]);
+
+  useEffect(() => {
+    fetchTasks(searchRef.current);
+  }, [fetchTasks]);
 
   const handleSearch = (e) => {
     e.preventDefault();
-    fetchTasks();
+    searchRef.current = search;
+    fetchTasks(search);
   };
 
   return (

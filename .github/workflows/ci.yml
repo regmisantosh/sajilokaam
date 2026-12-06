@@ -21,6 +21,9 @@ jobs:
       - name: Syntax-check backend
         working-directory: backend
         run: find . -name '*.js' -not -path './node_modules/*' -print0 | xargs -0 -n1 node --check
+      - name: Run backend tests
+        working-directory: backend
+        run: npm test
 
   frontend:
     runs-on: ubuntu-latest
@@ -33,11 +36,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
         working-directory: frontend
-      # Informational only: the repo has known pre-existing ESLint findings,
-      # so lint is surfaced but not a merge gate. `build` below is the gate.
       - run: npm run lint
         working-directory: frontend
-        continue-on-error: true
       - run: npm run build
         working-directory: frontend
 

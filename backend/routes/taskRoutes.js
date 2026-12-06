@@ -18,7 +18,7 @@ const upload = require('../middleware/upload');
 router.get('/', optionalAuth, getTasks);
 router.get('/my-posted', protect, getMyPostedTasks);
 router.get('/my-enrolled', protect, getMyEnrolledTasks);
-router.get('/:id', getTaskById);
+router.get('/:id', optionalAuth, getTaskById);
 router.post('/', protect, verified, createTask);
 router.post('/:id/enroll', protect, enrollInTask);
 router.post('/:id/cancel-enrollment', protect, cancelEnrollment);

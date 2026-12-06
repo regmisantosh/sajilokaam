@@ -1,21 +1,20 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../utils/api';
+import { AuthContext } from './useAuth';
 
-const AuthContext = createContext();
-
-export const useAuth = () => useContext(AuthContext);
+const readStoredUser = () => {
+  try {
+    const raw = localStorage.getItem('user');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    localStorage.removeItem('user');
+    return null;
+  }
+};
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const stored = localStorage.getItem('user');
-    if (stored) {
-      setUser(JSON.parse(stored));
-    }
-    setLoading(false);
-  }, []);
+  const [user, setUser] = useState(readStoredUser);
+  const loading = false;
 
   const login = async (email, password) => {
     const { data } = await api.post('/auth/login', { email, password });
@@ -36,12 +35,36 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
-  const refreshUser = async () => {
+  const refreshUser = useCallback(async () => {
     const { data } = await api.get('/auth/profile');
-    const updated = { ...user, ...data };
-    localStorage.setItem('user', JSON.stringify(updated));
-    setUser(updated);
-  };
+    setUser((prev) => {
+      const stored = prev || readStoredUser() || {};
+      const updated = { ...stored, ...data };
+      localStorage.setItem('user', JSON.stringify(updated));
+      return updated;
+    });
+  }, []);
+
+  // Keep user state (verificationStatus, isVerified, walletBalance, phone) fresh on app load
+  useEffect(() => {
+    if (!readStoredUser()?.token) return;
+    let cancelled = false;
+    api
+      .get('/auth/profile')
+      .then(({ data }) => {
+        if (cancelled) return;
+        setUser((prev) => {
+          const stored = prev || readStoredUser() || {};
+          const updated = { ...stored, ...data };
+          localStorage.setItem('user', JSON.stringify(updated));
+          return updated;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <AuthContext.Provider value={{ user, loading, login, register, logout, refreshUser }}>

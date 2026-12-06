@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
 import { FaArrowDown, FaArrowUp } from 'react-icons/fa';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 const txBadge = { approved: 'badge-success', rejected: 'badge-danger', pending: 'badge-warning' };
 
@@ -19,21 +19,38 @@ const Wallet = () => {
   const [proofFile, setProofFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    fetchWallet();
-  }, []);
-
-  const fetchWallet = async () => {
+  const fetchWallet = useCallback(async () => {
     try {
       const { data } = await api.get('/wallet');
       setBalance(data.balance);
       setTransactions(data.transactions);
-    } catch (error) {
+    } catch {
       toast.error('Failed to load wallet');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const { data } = await api.get('/wallet');
+        if (!cancelled) {
+          setBalance(data.balance);
+          setTransactions(data.transactions);
+        }
+      } catch {
+        if (!cancelled) toast.error('Failed to load wallet');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleDeposit = async (e) => {
     e.preventDefault();
@@ -97,7 +114,7 @@ const Wallet = () => {
         <p className="text-4xl font-bold mt-2">Rs. {balance}</p>
         <div className="flex flex-wrap gap-3 mt-6">
           <button
-            onClick={() => { setShowDeposit(true); setShowWithdraw(false); }}
+            onClick={() => { setShowDeposit(true); setShowWithdraw(false); setAmount(''); }}
             disabled={!user?.isVerified}
             title={!user?.isVerified ? 'Verify your account to deposit' : ''}
             className="btn bg-white text-primary hover:bg-emerald-50 disabled:opacity-60 disabled:cursor-not-allowed"
@@ -105,7 +122,7 @@ const Wallet = () => {
             <FaArrowDown /> Deposit
           </button>
           <button
-            onClick={() => { setShowWithdraw(true); setShowDeposit(false); }}
+            onClick={() => { setShowWithdraw(true); setShowDeposit(false); setAmount(''); }}
             className="btn border-2 border-white/70 text-white hover:bg-white/10"
           >
             <FaArrowUp /> Withdraw

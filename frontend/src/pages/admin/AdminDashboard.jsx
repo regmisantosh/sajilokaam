@@ -12,7 +12,7 @@ const AdminDashboard = () => {
       try {
         const { data } = await api.get('/admin/stats');
         setStats(data);
-      } catch (error) {
+      } catch {
         console.error('Failed to fetch stats');
       } finally {
         setLoading(false);

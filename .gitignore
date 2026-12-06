@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment variables / secrets
+.env
+.env.local
+.env.*.local
+**/.env
+
+# Build output
+dist/
+dist-ssr/
+build/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# User-uploaded runtime content (proof files, avatars, verification docs)
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Claude Code local session data / memory
+.claude/
+claude.md
+
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.suo
+*.sw?
+Thumbs.db
+
+#Zip
+sajilokaam.zip
+frontendwork.md
+backendWork.md
+deploymentWork.md

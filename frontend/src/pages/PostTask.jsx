@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
 
@@ -29,12 +29,22 @@ const PostTask = () => {
       return toast.error('You must verify your account before posting tasks');
     }
 
+    const rewardNum = Number(form.reward);
+    const maxWorkersNum = Number(form.maxWorkers);
+
+    if (!Number.isFinite(rewardNum) || rewardNum < 1) {
+      return toast.error('Reward must be at least Rs. 1');
+    }
+    if (!Number.isInteger(maxWorkersNum) || maxWorkersNum < 1) {
+      return toast.error('Max workers must be a whole number of at least 1');
+    }
+
     setLoading(true);
     try {
       await api.post('/tasks', {
         ...form,
-        reward: Number(form.reward),
-        maxWorkers: Number(form.maxWorkers),
+        reward: rewardNum,
+        maxWorkers: maxWorkersNum,
       });
       toast.success('Task posted successfully!');
       navigate('/my-tasks');
@@ -46,6 +56,8 @@ const PostTask = () => {
   };
 
   const totalCost = (Number(form.reward) || 0) * (Number(form.maxWorkers) || 0);
+  const today = new Date();
+  const minDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-8">
@@ -87,7 +99,7 @@ const PostTask = () => {
 
           <div>
             <label className="label">Deadline</label>
-            <input type="date" name="deadline" value={form.deadline} onChange={handleChange} className="input" required />
+            <input type="date" name="deadline" value={form.deadline} onChange={handleChange} min={minDate} className="input" required />
           </div>
         </div>
 

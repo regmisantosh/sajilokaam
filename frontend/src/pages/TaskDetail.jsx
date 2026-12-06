@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
 
@@ -29,21 +29,38 @@ const TaskDetail = () => {
   const [reviewingId, setReviewingId] = useState(null);
   const [rejectReasonMap, setRejectReasonMap] = useState({});
 
-  useEffect(() => {
-    fetchTask();
-  }, [id]);
-
-  const fetchTask = async () => {
+  const fetchTask = useCallback(async () => {
     try {
       const { data } = await api.get(`/tasks/${id}`);
       setTask(data.task);
       setSubmissions(data.submissions);
-    } catch (error) {
+    } catch {
       toast.error('Failed to load task');
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const { data } = await api.get(`/tasks/${id}`);
+        if (!cancelled) {
+          setTask(data.task);
+          setSubmissions(data.submissions);
+        }
+      } catch {
+        if (!cancelled) toast.error('Failed to load task');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
   const handleClose = async () => {
     if (!window.confirm('Close this task? Unused escrow is refunded to your wallet and no new workers can enroll.')) return;
@@ -143,7 +160,7 @@ const TaskDetail = () => {
   }
 
   const isEnrolled = user && task.enrolledUsers.some((u) => u._id === user._id);
-  const isOwner = user && task.postedBy._id === user._id;
+  const isOwner = user && task.postedBy?._id === user._id;
   const hasSubmitted = submissions.some((s) => s.user?._id === user?._id);
   const spotsLeft = task.maxWorkers - task.enrolledUsers.length;
   const isExpired = task.status === 'expired' || new Date(task.deadline) < new Date();
@@ -163,7 +180,7 @@ const TaskDetail = () => {
         <div className="grid sm:grid-cols-2 gap-3 mb-6 text-sm text-muted">
           <p><span className="font-medium text-foreground">Category:</span> {task.category}</p>
           <p><span className="font-medium text-foreground">Reward:</span> <span className="text-primary font-bold">Rs. {task.reward}</span></p>
-          <p><span className="font-medium text-foreground">Posted by:</span> {task.postedBy.name}</p>
+          <p><span className="font-medium text-foreground">Posted by:</span> {task.postedBy?.name || 'Unknown'}</p>
           <p><span className="font-medium text-foreground">Deadline:</span> {new Date(task.deadline).toLocaleDateString()}</p>
           <p><span className="font-medium text-foreground">Workers:</span> {task.enrolledUsers.length} / {task.maxWorkers} ({spotsLeft} spots left)</p>
         </div>

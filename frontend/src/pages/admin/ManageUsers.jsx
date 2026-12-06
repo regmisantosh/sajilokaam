@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
@@ -7,27 +7,41 @@ const ManageUsers = () => {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchUsers();
-  }, []);
-
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     try {
       const { data } = await api.get('/admin/users');
       setUsers(data);
-    } catch (error) {
+    } catch {
       toast.error('Failed to load users');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const { data } = await api.get('/admin/users');
+        if (!cancelled) setUsers(data);
+      } catch {
+        if (!cancelled) toast.error('Failed to load users');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleVerify = async (userId, action) => {
     try {
       await api.put(`/admin/users/${userId}/verify`, { action });
       toast.success(`User ${action}d successfully`);
       fetchUsers();
-    } catch (error) {
+    } catch {
       toast.error('Action failed');
     }
   };

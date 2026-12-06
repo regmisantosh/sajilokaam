@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Link } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
 import Navbar from './components/Navbar';
@@ -52,6 +52,20 @@ function App() {
               <Route path="/admin/users/:id" element={<AdminRoute><UserDetail /></AdminRoute>} />
               <Route path="/admin/tasks" element={<AdminRoute><ManageTasks /></AdminRoute>} />
               <Route path="/admin/transactions" element={<AdminRoute><ManageTransactions /></AdminRoute>} />
+
+              {/* 404 Fallback */}
+              <Route
+                path="*"
+                element={
+                  <div className="max-w-md mx-auto px-4 py-20 text-center">
+                    <div className="card p-8">
+                      <h1 className="page-title mb-2">Page Not Found</h1>
+                      <p className="text-muted mb-6">The page you are looking for does not exist.</p>
+                      <Link to="/" className="btn btn-primary">Go Home</Link>
+                    </div>
+                  </div>
+                }
+              />
             </Routes>
           </main>
           <Footer />

@@ -25,7 +25,7 @@ const MyTasks = () => {
         ]);
         setPostedTasks(posted.data);
         setEnrolledTasks(enrolled.data);
-      } catch (error) {
+      } catch {
         console.error('Failed to fetch tasks');
       } finally {
         setLoading(false);

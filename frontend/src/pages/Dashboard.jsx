@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import api from '../utils/api';
 import { FaWallet, FaTasks, FaClipboardCheck, FaExclamationTriangle, FaArrowRight } from 'react-icons/fa';
 
@@ -22,7 +22,7 @@ const Dashboard = () => {
           enrolledTasks: enrolled.data.length,
           walletBalance: wallet.data.balance,
         });
-      } catch (error) {
+      } catch {
         console.error('Failed to fetch stats');
       } finally {
         setLoading(false);

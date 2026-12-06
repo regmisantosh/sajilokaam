@@ -2,6 +2,7 @@
 **/.env
 **/.env.*
 **/dist
+backend/public
 backend/uploads/*
 .git
 .github

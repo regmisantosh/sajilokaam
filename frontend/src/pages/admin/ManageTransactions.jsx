@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
 
@@ -9,22 +9,37 @@ const ManageTransactions = () => {
   const [filter, setFilter] = useState('pending');
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchTransactions();
-  }, [filter]);
-
-  const fetchTransactions = async () => {
+  const fetchTransactions = useCallback(async () => {
     setLoading(true);
     try {
       const params = filter !== 'all' ? { status: filter } : {};
       const { data } = await api.get('/admin/transactions', { params });
       setTransactions(data);
-    } catch (error) {
+    } catch {
       toast.error('Failed to load transactions');
     } finally {
       setLoading(false);
     }
-  };
+  }, [filter]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const params = filter !== 'all' ? { status: filter } : {};
+        const { data } = await api.get('/admin/transactions', { params });
+        if (!cancelled) setTransactions(data);
+      } catch {
+        if (!cancelled) toast.error('Failed to load transactions');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [filter]);
 
   const handleAction = async (txId, action) => {
     try {
@@ -42,7 +57,7 @@ const ManageTransactions = () => {
 
       <div className="flex flex-wrap gap-2 mb-6">
         {['pending', 'approved', 'rejected', 'all'].map((f) => (
-          <button key={f} onClick={() => setFilter(f)} className={`tab ${filter === f ? 'tab-active' : ''}`}>
+          <button key={f} onClick={() => { if (f !== filter) { setLoading(true); setFilter(f); } }} className={`tab ${filter === f ? 'tab-active' : ''}`}>
             {f.charAt(0).toUpperCase() + f.slice(1)}
           </button>
         ))}

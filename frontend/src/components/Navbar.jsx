@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { useState } from 'react';
 import { FaBars, FaTimes, FaWallet, FaMoon, FaSun } from 'react-icons/fa';
 
