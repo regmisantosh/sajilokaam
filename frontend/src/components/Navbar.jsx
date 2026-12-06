@@ -49,8 +49,12 @@ const Navbar = () => {
         { to: '/dashboard', label: 'Dashboard' },
         { to: '/my-tasks', label: 'My Tasks' },
         { to: '/post-task', label: 'Post Task' },
+        { to: '/about', label: 'About' },
       ]
-    : [{ to: '/tasks', label: 'Browse Tasks' }];
+    : [
+        { to: '/tasks', label: 'Browse Tasks' },
+        { to: '/about', label: 'About' },
+      ];
 
   return (
     <header className="sticky top-0 z-40 bg-surface/85 backdrop-blur-md border-b border-border">

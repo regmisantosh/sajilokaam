@@ -17,6 +17,7 @@ const Footer = () => {
           </div>
 
           <div className="flex items-center gap-5 text-xs text-muted">
+            <Link to="/about" className="hover:text-foreground transition">About</Link>
             <Link to="/tasks" className="hover:text-foreground transition">Browse Tasks</Link>
             <Link to="/post-task" className="hover:text-foreground transition">Post a Task</Link>
             <Link to="/wallet" className="hover:text-foreground transition">Wallet</Link>
