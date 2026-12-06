@@ -1,11 +1,14 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import { useState } from 'react';
-import { FaBars, FaTimes, FaWallet, FaMoon, FaSun } from 'react-icons/fa';
+import { FaBars, FaTimes, FaWallet, FaMoon, FaSun, FaSignOutAlt, FaShieldAlt } from 'react-icons/fa';
+import { formatRs, getInitials } from '../utils/format';
 
 const navLinkClass = ({ isActive }) =>
-  `px-3 py-2 rounded-lg text-sm font-medium transition ${
-    isActive ? 'bg-primary-soft text-primary-soft-foreground' : 'text-muted hover:text-foreground hover:bg-surface-2'
+  `px-3 py-1.5 rounded-lg text-sm font-medium transition ${
+    isActive
+      ? 'bg-surface-2 text-foreground font-semibold'
+      : 'text-muted hover:text-foreground hover:bg-surface-2/60'
   }`;
 
 const ThemeToggle = () => {
@@ -22,9 +25,10 @@ const ThemeToggle = () => {
     <button
       onClick={toggle}
       aria-label="Toggle theme"
-      className="p-2 rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition"
+      title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+      className="p-2 rounded-lg text-muted hover:text-foreground hover:bg-surface-2 transition cursor-pointer"
     >
-      {dark ? <FaSun size={16} /> : <FaMoon size={16} />}
+      {dark ? <FaSun size={15} /> : <FaMoon size={15} />}
     </button>
   );
 };
@@ -41,7 +45,7 @@ const Navbar = () => {
 
   const links = user
     ? [
-        { to: '/tasks', label: 'Browse Tasks' },
+        { to: '/tasks', label: 'Browse' },
         { to: '/dashboard', label: 'Dashboard' },
         { to: '/my-tasks', label: 'My Tasks' },
         { to: '/post-task', label: 'Post Task' },
@@ -49,74 +53,129 @@ const Navbar = () => {
     : [{ to: '/tasks', label: 'Browse Tasks' }];
 
   return (
-    <nav className="sticky top-0 z-40 bg-surface/90 backdrop-blur border-b border-border">
-      <div className="max-w-7xl mx-auto px-4">
-        <div className="flex justify-between items-center h-16">
-          <Link to="/" className="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground">
-            <img src="/brand/logo.svg" alt="SajiloKaam" className="w-8 h-8 rounded-lg object-cover" />
-            SajiloKaam
-          </Link>
+    <header className="sticky top-0 z-40 bg-surface/85 backdrop-blur-md border-b border-border">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6">
+        <div className="flex justify-between items-center h-16 gap-4">
+          {/* Left: Brand + Primary Nav */}
+          <div className="flex items-center gap-6">
+            <Link
+              to="/"
+              className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight text-foreground font-display"
+            >
+              <img
+                src="/brand/logo.svg"
+                alt="SajiloKaam"
+                className="w-8 h-8 rounded-lg object-cover border border-border/60"
+              />
+              <span>SajiloKaam</span>
+            </Link>
 
-          {/* Desktop Menu */}
-          <div className="hidden md:flex items-center gap-1">
-            {links.map((l) => (
-              <NavLink key={l.to} to={l.to} className={navLinkClass}>
-                {l.label}
-              </NavLink>
-            ))}
+            <nav className="hidden md:flex items-center gap-1">
+              {links.map((l) => (
+                <NavLink key={l.to} to={l.to} className={navLinkClass}>
+                  {l.label}
+                </NavLink>
+              ))}
+            </nav>
+          </div>
 
+          {/* Right: Utilities & Account */}
+          <div className="hidden md:flex items-center gap-2">
             {user ? (
               <>
-                <NavLink to="/wallet" className={navLinkClass}>
-                  <span className="flex items-center gap-1.5">
-                    <FaWallet /> Wallet
-                  </span>
+                <NavLink
+                  to="/wallet"
+                  className={({ isActive }) =>
+                    `inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold num border transition ${
+                      isActive
+                        ? 'bg-primary-soft border-primary/30 text-primary-soft-foreground'
+                        : 'bg-surface-2/70 border-border text-foreground hover:border-border-strong'
+                    }`
+                  }
+                >
+                  <FaWallet className="text-primary" size={12} />
+                  <span>{formatRs(user.walletBalance ?? 0)}</span>
                 </NavLink>
+
                 {user.role === 'admin' && (
-                  <NavLink to="/admin" className="px-3 py-2 rounded-lg text-sm font-semibold badge-warning">
+                  <NavLink
+                    to="/admin"
+                    className={({ isActive }) =>
+                      `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                        isActive
+                          ? 'bg-warning text-white'
+                          : 'bg-warning-soft text-warning-foreground hover:opacity-85'
+                      }`
+                    }
+                  >
+                    <FaShieldAlt size={11} />
                     Admin
                   </NavLink>
                 )}
-                <NavLink to="/profile" className={navLinkClass}>
-                  {user.name}
+
+                <NavLink
+                  to="/profile"
+                  className={({ isActive }) =>
+                    `inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border text-sm font-medium transition ${
+                      isActive
+                        ? 'border-primary/40 bg-primary-soft/50 text-foreground'
+                        : 'border-border bg-surface hover:bg-surface-2 text-foreground'
+                    }`
+                  }
+                >
+                  <span className="grid place-items-center w-6 h-6 rounded-full bg-primary text-primary-foreground text-[11px] font-bold">
+                    {getInitials(user.name)}
+                  </span>
+                  <span className="max-w-[110px] truncate text-xs font-medium">{user.name}</span>
                 </NavLink>
+
+                <div className="h-5 w-px bg-border mx-0.5" />
                 <ThemeToggle />
-                <button onClick={handleLogout} className="btn btn-secondary btn-sm ml-1">
-                  Logout
+                <button
+                  onClick={handleLogout}
+                  title="Log out"
+                  aria-label="Log out"
+                  className="p-2 rounded-lg text-muted hover:text-danger hover:bg-danger-soft transition cursor-pointer"
+                >
+                  <FaSignOutAlt size={15} />
                 </button>
               </>
             ) : (
               <>
-                <NavLink to="/login" className={navLinkClass}>
-                  Login
-                </NavLink>
                 <ThemeToggle />
-                <Link to="/register" className="btn btn-primary btn-sm ml-1">
-                  Register
+                <NavLink to="/login" className="btn btn-ghost btn-sm">
+                  Log in
+                </NavLink>
+                <Link to="/register" className="btn btn-primary btn-sm">
+                  Get Started
                 </Link>
               </>
             )}
           </div>
 
-          {/* Mobile toggle */}
+          {/* Mobile Controls */}
           <div className="flex items-center gap-1 md:hidden">
             <ThemeToggle />
-            <button className="p-2 text-foreground" onClick={() => setIsOpen(!isOpen)}>
-              {isOpen ? <FaTimes size={22} /> : <FaBars size={22} />}
+            <button
+              className="p-2 rounded-lg text-foreground hover:bg-surface-2 transition"
+              onClick={() => setIsOpen(!isOpen)}
+              aria-label="Toggle menu"
+            >
+              {isOpen ? <FaTimes size={18} /> : <FaBars size={18} />}
             </button>
           </div>
         </div>
 
-        {/* Mobile Menu */}
+        {/* Mobile Drawer */}
         {isOpen && (
-          <div className="md:hidden pb-4 space-y-1">
+          <div className="md:hidden border-t border-border py-3 space-y-1">
             {links.map((l) => (
               <NavLink
                 key={l.to}
                 to={l.to}
                 className={({ isActive }) =>
                   `block px-3 py-2 rounded-lg text-sm font-medium ${
-                    isActive ? 'bg-primary-soft text-primary-soft-foreground' : 'text-muted hover:bg-surface-2'
+                    isActive ? 'bg-surface-2 text-foreground font-semibold' : 'text-muted hover:bg-surface-2/60'
                   }`
                 }
                 onClick={() => setIsOpen(false)}
@@ -124,25 +183,67 @@ const Navbar = () => {
                 {l.label}
               </NavLink>
             ))}
+
             {user ? (
-              <>
-                <Link to="/wallet" className="block px-3 py-2 rounded-lg text-sm text-muted hover:bg-surface-2" onClick={() => setIsOpen(false)}>Wallet</Link>
+              <div className="pt-2 mt-2 border-t border-border space-y-1">
+                <Link
+                  to="/wallet"
+                  className="flex items-center justify-between px-3 py-2 rounded-lg text-sm text-foreground hover:bg-surface-2"
+                  onClick={() => setIsOpen(false)}
+                >
+                  <span className="flex items-center gap-2 text-muted">
+                    <FaWallet size={13} className="text-primary" /> Wallet
+                  </span>
+                  <span className="font-semibold num">{formatRs(user.walletBalance ?? 0)}</span>
+                </Link>
                 {user.role === 'admin' && (
-                  <Link to="/admin" className="block px-3 py-2 rounded-lg text-sm font-semibold badge-warning" onClick={() => setIsOpen(false)}>Admin</Link>
+                  <Link
+                    to="/admin"
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold text-warning-foreground bg-warning-soft/60"
+                    onClick={() => setIsOpen(false)}
+                  >
+                    <FaShieldAlt size={12} /> Admin Panel
+                  </Link>
                 )}
-                <Link to="/profile" className="block px-3 py-2 rounded-lg text-sm text-muted hover:bg-surface-2" onClick={() => setIsOpen(false)}>{user.name}</Link>
-                <button onClick={() => { handleLogout(); setIsOpen(false); }} className="btn btn-secondary btn-sm w-full mt-1">Logout</button>
-              </>
+                <Link
+                  to="/profile"
+                  className="block px-3 py-2 rounded-lg text-sm text-muted hover:bg-surface-2 hover:text-foreground"
+                  onClick={() => setIsOpen(false)}
+                >
+                  Profile ({user.name})
+                </Link>
+                <button
+                  onClick={() => {
+                    handleLogout();
+                    setIsOpen(false);
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-danger hover:bg-danger-soft"
+                >
+                  Log out
+                </button>
+              </div>
             ) : (
-              <>
-                <Link to="/login" className="block px-3 py-2 rounded-lg text-sm text-muted hover:bg-surface-2" onClick={() => setIsOpen(false)}>Login</Link>
-                <Link to="/register" className="btn btn-primary btn-sm w-full mt-1" onClick={() => setIsOpen(false)}>Register</Link>
-              </>
+              <div className="pt-2 mt-2 border-t border-border flex gap-2">
+                <Link
+                  to="/login"
+                  className="btn btn-secondary btn-sm flex-1"
+                  onClick={() => setIsOpen(false)}
+                >
+                  Log in
+                </Link>
+                <Link
+                  to="/register"
+                  className="btn btn-primary btn-sm flex-1"
+                  onClick={() => setIsOpen(false)}
+                >
+                  Get Started
+                </Link>
+              </div>
             )}
           </div>
         )}
       </div>
-    </nav>
+    </header>
   );
 };
 

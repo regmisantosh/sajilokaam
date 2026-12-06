@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
+import AdminNav from '../../components/AdminNav';
+import { formatRs, formatDate, getInitials } from '../../utils/format';
+import { FaArrowLeft, FaSearch } from 'react-icons/fa';
 
 const TYPES = [
   ['all', 'All'],
@@ -11,7 +14,11 @@ const TYPES = [
   ['task_payment', 'Task Payment'],
 ];
 
-const txBadge = { approved: 'badge-success', rejected: 'badge-danger', pending: 'badge-warning' };
+const txBadge = {
+  approved: 'badge-success',
+  rejected: 'badge-danger',
+  pending: 'badge-warning',
+};
 
 const UserDetail = () => {
   const { id } = useParams();
@@ -21,22 +28,25 @@ const UserDetail = () => {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
 
-  // Debounced fetch: refetches when filter/search/page change.
   useEffect(() => {
+    let cancelled = false;
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const { data } = await api.get(`/admin/users/${id}`, {
+        const { data: resData } = await api.get(`/admin/users/${id}`, {
           params: { type, search, page, limit: 10 },
         });
-        setData(data);
+        if (!cancelled) setData(resData);
       } catch (error) {
-        toast.error(error.response?.data?.message || 'Failed to load user');
+        if (!cancelled) toast.error(error.response?.data?.message || 'Failed to load user');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
-    }, 350);
-    return () => clearTimeout(timer);
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [id, type, search, page]);
 
   const user = data?.user;
@@ -45,84 +55,137 @@ const UserDetail = () => {
 
   return (
     <div className="page">
-      <Link to="/admin/users" className="text-sm text-primary hover:underline">&larr; Back to users</Link>
+      <AdminNav />
+
+      <Link
+        to="/admin/users"
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-foreground transition mb-4"
+      >
+        <FaArrowLeft size={10} /> Back to Users
+      </Link>
 
       {user && (
-        <div className="card p-6 my-4">
-          <div className="flex items-center justify-between flex-wrap gap-3">
-            <div>
-              <h1 className="text-2xl font-bold text-foreground">{user.name}</h1>
-              <p className="text-muted">{user.email}</p>
+        <div className="card p-6 mb-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="grid place-items-center w-12 h-12 rounded-full bg-primary text-primary-foreground font-bold shrink-0">
+                {getInitials(user.name)}
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-xl font-bold text-foreground">{user.name}</h1>
+                  <span
+                    className={`badge ${
+                      user.isVerified
+                        ? 'badge-success'
+                        : user.verificationStatus === 'pending'
+                        ? 'badge-warning'
+                        : 'badge-neutral'
+                    }`}
+                  >
+                    {user.isVerified ? 'Verified' : user.verificationStatus}
+                  </span>
+                </div>
+                <p className="text-xs text-muted mt-0.5">
+                  {user.email}
+                  {user.phone ? ` · ${user.phone}` : ''}
+                  {' · '}Role: <span className="capitalize">{user.role}</span>
+                </p>
+              </div>
             </div>
-            <div className="text-right">
-              <p className="text-sm text-muted capitalize">Role: {user.role}</p>
-              <p className="text-sm text-muted">
-                {user.isVerified ? 'Verified' : user.verificationStatus}
+
+            <div className="sm:text-right">
+              <p className="text-xs text-muted uppercase tracking-wider font-semibold">Balance</p>
+              <p className="text-2xl font-bold text-primary font-mono num">
+                {formatRs(user.walletBalance)}
               </p>
-              <p className="text-lg font-semibold text-foreground">Rs. {user.walletBalance}</p>
             </div>
           </div>
         </div>
       )}
 
-      <h2 className="text-xl font-bold text-foreground mb-4">Transactions</h2>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+        <div className="tabs overflow-x-auto">
+          {TYPES.map(([value, label]) => (
+            <button
+              key={value}
+              onClick={() => {
+                setType(value);
+                setPage(1);
+              }}
+              className={`tab whitespace-nowrap ${type === value ? 'tab-active' : ''}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
-      <div className="flex flex-wrap gap-2 mb-4 items-center">
-        {TYPES.map(([value, label]) => (
-          <button
-            key={value}
-            onClick={() => { setType(value); setPage(1); }}
-            className={`tab ${type === value ? 'tab-active' : ''}`}
-          >
-            {label}
-          </button>
-        ))}
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-          placeholder="Search remarks..."
-          className="input ml-auto md:w-56"
-        />
+        <div className="relative md:w-64">
+          <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-muted text-xs" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search remarks..."
+            className="input pl-8 py-2 text-xs"
+          />
+        </div>
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-16">
-          <div className="spinner h-12 w-12" />
+        <div className="card p-6 space-y-3">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="skeleton h-10 w-full" />
+          ))}
         </div>
       ) : (
         <>
-          <div className="card overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-surface-2">
-                <tr className="text-left text-muted">
-                  <th className="px-4 py-3 font-medium">Type</th>
-                  <th className="px-4 py-3 font-medium">Amount</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Remarks</th>
-                  <th className="px-4 py-3 font-medium">Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {transactions.length === 0 ? (
+          <div className="table-wrap">
+            <div className="overflow-x-auto">
+              <table className="data-table">
+                <thead>
                   <tr>
-                    <td colSpan="5" className="px-4 py-10 text-center text-muted">No transactions found</td>
+                    <th>Type</th>
+                    <th>Remarks</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                    <th className="text-right">Amount</th>
                   </tr>
-                ) : (
-                  transactions.map((tx) => (
-                    <tr key={tx._id} className="border-t border-border hover:bg-surface-2/60 transition">
-                      <td className="px-4 py-3 capitalize text-foreground">{tx.type.replace('_', ' ')}</td>
-                      <td className="px-4 py-3 font-medium text-foreground">Rs. {tx.amount}</td>
-                      <td className="px-4 py-3">
-                        <span className={`badge ${txBadge[tx.status] || 'badge-neutral'}`}>{tx.status}</span>
+                </thead>
+                <tbody>
+                  {transactions.length === 0 ? (
+                    <tr>
+                      <td colSpan="5" className="text-center py-10 text-muted">
+                        No transactions found.
                       </td>
-                      <td className="px-4 py-3 text-muted max-w-[280px] truncate">{tx.remarks}</td>
-                      <td className="px-4 py-3 text-muted">{new Date(tx.createdAt).toLocaleDateString()}</td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    transactions.map((tx) => (
+                      <tr key={tx._id}>
+                        <td className="capitalize font-medium text-foreground whitespace-nowrap">
+                          {tx.type.replace('_', ' ')}
+                        </td>
+                        <td className="text-muted max-w-[300px] truncate">{tx.remarks || '—'}</td>
+                        <td>
+                          <span className={`badge ${txBadge[tx.status] || 'badge-neutral'}`}>
+                            {tx.status}
+                          </span>
+                        </td>
+                        <td className="text-muted text-xs whitespace-nowrap">
+                          {formatDate(tx.createdAt)}
+                        </td>
+                        <td className="text-right font-mono font-semibold text-foreground num whitespace-nowrap">
+                          {formatRs(tx.amount)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="flex items-center justify-between mt-4">
@@ -133,7 +196,9 @@ const UserDetail = () => {
             >
               Previous
             </button>
-            <span className="text-sm text-muted">Page {page} of {pages}</span>
+            <span className="text-xs text-muted font-mono num">
+              Page {page} of {pages}
+            </span>
             <button
               onClick={() => setPage((p) => Math.min(pages, p + 1))}
               disabled={page >= pages}

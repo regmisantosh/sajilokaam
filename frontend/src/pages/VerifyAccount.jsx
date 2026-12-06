@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
+import FileDropzone from '../components/FileDropzone';
+import { FaCheckCircle, FaClock, FaShieldAlt } from 'react-icons/fa';
 
 const VerifyAccount = () => {
   const { user, refreshUser } = useAuth();
@@ -33,10 +36,18 @@ const VerifyAccount = () => {
 
   if (user?.isVerified) {
     return (
-      <div className="max-w-2xl mx-auto px-4 py-8">
-        <div className="alert alert-brand p-8 text-center">
-          <h2 className="text-2xl font-bold mb-2">Account Verified</h2>
-          <p>Your account has been verified. You can post tasks.</p>
+      <div className="page-narrow max-w-xl">
+        <div className="card p-8 text-center">
+          <div className="grid place-items-center w-12 h-12 rounded-full bg-success-soft text-success mx-auto mb-4">
+            <FaCheckCircle size={22} />
+          </div>
+          <h1 className="text-xl font-bold text-foreground mb-2">Account Verified</h1>
+          <p className="text-sm text-muted mb-6">
+            Your identity has been verified. You can deposit funds and post tasks on SajiloKaam.
+          </p>
+          <Link to="/post-task" className="btn btn-primary btn-sm">
+            Post a Task
+          </Link>
         </div>
       </div>
     );
@@ -44,45 +55,55 @@ const VerifyAccount = () => {
 
   if (user?.verificationStatus === 'pending') {
     return (
-      <div className="max-w-2xl mx-auto px-4 py-8">
-        <div className="alert alert-warning p-8 text-center">
-          <h2 className="text-2xl font-bold mb-2">Verification Pending</h2>
-          <p>Your verification document is under review. Please wait for admin approval.</p>
+      <div className="page-narrow max-w-xl">
+        <div className="card p-8 text-center">
+          <div className="grid place-items-center w-12 h-12 rounded-full bg-warning-soft text-warning-foreground mx-auto mb-4">
+            <FaClock size={20} />
+          </div>
+          <h1 className="text-xl font-bold text-foreground mb-2">Verification Under Review</h1>
+          <p className="text-sm text-muted mb-6">
+            We have received your ID document. An admin will review it shortly — you can still browse and complete tasks in the meantime.
+          </p>
+          <Link to="/tasks" className="btn btn-secondary btn-sm">
+            Browse Open Tasks
+          </Link>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8">
-      <h1 className="page-title mb-6">Verify Your Account</h1>
+    <div className="page-narrow max-w-xl">
+      <div className="mb-6">
+        <p className="eyebrow mb-1">Identity Check</p>
+        <h1 className="page-title">Verify Your Account</h1>
+        <p className="text-sm text-muted mt-1">
+          Verified accounts can deposit funds and publish microtasks.
+        </p>
+      </div>
 
       {user?.verificationStatus === 'rejected' && (
-        <div className="alert alert-danger mb-6">
-          Your previous verification was rejected. Please submit a new document.
+        <div className="alert alert-danger mb-5">
+          Your previous verification document was rejected. Please upload a clear, readable photo or PDF of your ID.
         </div>
       )}
 
-      <div className="card p-8">
-        <p className="text-muted mb-6">
-          Upload a government-issued ID (citizenship, passport, or driving license) to verify your account.
-          Verified accounts can post tasks on the platform.
-        </p>
+      <div className="card p-6 sm:p-8">
+        <div className="flex items-start gap-3 p-4 rounded-xl bg-surface-2/70 border border-border mb-6 text-xs text-muted leading-relaxed">
+          <FaShieldAlt className="text-primary mt-0.5 shrink-0" size={14} />
+          <span>
+            Upload a government-issued ID (Citizenship, Passport, or Driving License) matching your
+            registered legal name (<strong>{user?.name}</strong>).
+          </span>
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="label">Upload Document</label>
-            <input
-              type="file"
-              onChange={(e) => setFile(e.target.files[0])}
-              className="w-full text-sm text-muted file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-primary-soft file:text-primary-soft-foreground file:font-medium hover:file:opacity-80 file:cursor-pointer"
-              accept="image/*,.pdf"
-              required
-            />
-            <p className="text-xs text-muted mt-1">Accepted: JPG, PNG, PDF (max 5MB)</p>
+            <label className="label">Government ID Document</label>
+            <FileDropzone file={file} onChange={setFile} required />
           </div>
 
-          <button type="submit" disabled={loading} className="btn btn-primary w-full">
+          <button type="submit" disabled={loading || !file} className="btn btn-primary w-full">
             {loading ? 'Uploading...' : 'Submit for Verification'}
           </button>
         </form>
